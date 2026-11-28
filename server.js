@@ -11,7 +11,7 @@ app.use(express.json());
 // Rate: $6.00 per hour ($0.10 per minute)
 const COST_PER_SECOND = 6.00 / 3600; 
 
-// Mock Database (Replace with PostgreSQL in production)
+// Mock Database
 const users = {
   "alex": { username: "alex", password: "123", balance: 5.00 },
   "sam":  { username: "sam",  password: "123", balance: 0.05 }
@@ -160,12 +160,10 @@ app.get('/', (req, res) => {
   `);
 });
 
-// API: Status
 app.get('/api/status', (req, res) => {
   res.json({ users, activePCs, transactions: transactions.slice(-10) });
 });
 
-// API: Create User
 app.post('/api/create-user', (req, res) => {
   const { username, password, balance } = req.body;
   if (!username || !password) return res.status(400).json({ error: "Username and password required" });
@@ -176,18 +174,15 @@ app.post('/api/create-user', (req, res) => {
   res.json({ success: true });
 });
 
-// API: Top up
 app.post('/api/topup', (req, res) => {
   const { username, amount } = req.body;
   if (!users[username]) return res.status(404).json({ error: "User not found" });
   
-  const addAmount = parseFloat(amount);
-  users[username].balance += addAmount;
+  users[username].balance += parseFloat(amount);
   io.emit('admin_update');
   res.json({ success: true, newBalance: users[username].balance });
 });
 
-// API: Remote Unlock
 app.post('/api/remote-unlock', (req, res) => {
   const { socketId, username } = req.body;
   const user = users[username];
@@ -204,7 +199,6 @@ app.post('/api/remote-unlock', (req, res) => {
   res.json({ success: true });
 });
 
-// API: Force Lock
 app.post('/api/force-lock', (req, res) => {
   const { socketId } = req.body;
   if (activePCs[socketId]) {
@@ -216,20 +210,10 @@ app.post('/api/force-lock', (req, res) => {
   res.json({ success: true });
 });
 
-// Socket Handling
 io.on('connection', (socket) => {
   socket.on('register_pc', (data) => {
     activePCs[socket.id] = { socketId: socket.id, pcName: data.pcName, status: "LOCKED", user: null };
     io.emit('admin_update');
-  });
-
-  socket.on('member_logout', () => {
-    if (activePCs[socket.id]) {
-      activePCs[socket.id].status = "LOCKED";
-      activePCs[socket.id].user = null;
-      io.to(socketId).emit('lock_pc', { reason: "Logged out" });
-      io.emit('admin_update');
-    }
   });
 
   socket.on('disconnect', () => {

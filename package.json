@@ -1,6 +1,7 @@
 {
   "name": "cyber-cafe-server",
   "version": "1.0.0",
+  "description": "Cyber Cafe Management System Server",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
