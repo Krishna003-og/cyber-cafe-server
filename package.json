@@ -1,8 +1,9 @@
-{
-  "name": "cyber-cafe-server",
-  "version": "1.0.0",
-  "description": "Cyber Cafe Management System Server",
+\{
+  "name": "cyber-cafe-command",
+  "version": "2.0.0",
+  "description": "Next-Gen Cyber Cafe Management Engine",
   "main": "server.js",
+  "type": "commonjs",
   "scripts": {
     "start": "node server.js"
   },
