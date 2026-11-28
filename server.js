@@ -8,7 +8,6 @@ const io = new Server(server, { cors: { origin: "*" } });
 
 app.use(express.json());
 
-// Billing rate: $6.00/hr -> $0.00166/sec
 const RATE_PER_SECOND = 6.00 / 3600;
 
 const members = {
@@ -201,76 +200,79 @@ app.get('/', (req, res) => {
   `);
 });
 
-const activeTerminals = {};
-
-app.get('/api/telemetry', (req, res) => {
-  res.json({ members, terminals: activeTerminals });
+app.get('/api/telemetry', async (req, res) => {
+  const sockets = await io.fetchSockets();
+  const terminals = {};
+  for (const s of sockets) {
+    if (s.data && s.data.name) {
+      terminals[s.id] = {
+        id: s.id,
+        name: s.data.name,
+        state: s.data.state || "LOCKED",
+        operator: s.data.operator || null
+      };
+    }
+  }
+  res.json({ members, terminals });
 });
 
-app.post('/api/command/unlock', (req, res) => {
+app.post('/api/command/unlock', async (req, res) => {
   const { socketId, operator } = req.body;
-  const term = activeTerminals[socketId];
   const mem = members[operator];
+  const sockets = await io.fetchSockets();
+  const targetSocket = sockets.find(s => s.id === socketId);
 
-  if (!term || !mem) return res.status(404).json({ error: "Target not found" });
+  if (!targetSocket || !mem) return res.status(404).json({ error: "Target not found" });
 
-  term.state = "UNLOCKED";
-  term.operator = operator;
+  targetSocket.data.state = "UNLOCKED";
+  targetSocket.data.operator = operator;
 
-  io.to(socketId).emit('directive_unlock', { operator, balance: mem.balance });
+  targetSocket.emit('directive_unlock', { operator, balance: mem.balance });
   io.emit('state_sync');
   res.json({ success: true });
 });
 
-app.post('/api/command/lock', (req, res) => {
+app.post('/api/command/lock', async (req, res) => {
   const { socketId } = req.body;
-  const term = activeTerminals[socketId];
+  const sockets = await io.fetchSockets();
+  const targetSocket = sockets.find(s => s.id === socketId);
 
-  if (term) {
-    term.state = "LOCKED";
-    term.operator = null;
-    io.to(socketId).emit('directive_lock', { reason: "Restricted by Command Hub" });
+  if (targetSocket) {
+    targetSocket.data.state = "LOCKED";
+    targetSocket.data.operator = null;
+    targetSocket.emit('directive_lock', { reason: "Restricted by Command Hub" });
     io.emit('state_sync');
   }
   res.json({ success: true });
 });
 
 io.on('connection', (socket) => {
+  socket.data.state = "LOCKED";
+  socket.data.operator = null;
+
   socket.on('register_terminal', (data) => {
-    activeTerminals[socket.id] = {
-      id: socket.id,
-      name: data.terminalName,
-      state: "LOCKED",
-      operator: null
-    };
+    socket.data.name = data.terminalName;
     console.log(`[TERMINAL ONLINE] ${data.terminalName} -> ID: ${socket.id}`);
     io.emit('state_sync');
-  });
-
-  socket.on('disconnect', () => {
-    if (activeTerminals[socket.id]) {
-      console.log(`[TERMINAL OFFLINE] ${activeTerminals[socket.id].name}`);
-      delete activeTerminals[socket.id];
-      io.emit('state_sync');
-    }
   });
 });
 
 // Autonomous billing algorithm
-setInterval(() => {
-  for (const [socketId, term] of Object.entries(activeTerminals)) {
-    if (term.state === "UNLOCKED" && term.operator) {
-      const mem = members[term.operator];
+setInterval(async () => {
+  const sockets = await io.fetchSockets();
+  for (const socket of sockets) {
+    if (socket.data.state === "UNLOCKED" && socket.data.operator) {
+      const mem = members[socket.data.operator];
       if (mem) {
         mem.balance -= RATE_PER_SECOND;
         if (mem.balance <= 0) {
           mem.balance = 0;
-          term.state = "LOCKED";
-          term.operator = null;
-          io.to(socketId).emit('directive_lock', { reason: "Credit Balance Depleted" });
+          socket.data.state = "LOCKED";
+          socket.data.operator = null;
+          socket.emit('directive_lock', { reason: "Credit Balance Depleted" });
           io.emit('state_sync');
         } else {
-          io.to(socketId).emit('telemetry_tick', { balance: mem.balance });
+          socket.emit('telemetry_tick', { balance: mem.balance });
         }
       }
     }
