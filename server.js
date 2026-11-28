@@ -84,27 +84,25 @@ app.get('/', (req, res) => {
           Object.values(data.activePCs).forEach(pc => {
             let actionHtml = '';
             if (pc.status === 'LOCKED') {
-              let userOptions = Object.keys(data.users).map(u => `<option value="${u}">${u} ($${data.users[u].balance.toFixed(2)})</option>`).join('');
-              actionHtml = `
-                <select id="user-select-${pc.socketId}">${userOptions}</select>
-                <button class="success" onclick="remoteUnlock('${pc.socketId}')">Unlock</button>
-              `;
+              let userOptions = Object.keys(data.users).map(u => '<option value="' + u + '">' + u + ' ($' + data.users[u].balance.toFixed(2) + ')</option>').join('');
+              actionHtml = '<select id="user-select-' + pc.socketId + '">' + userOptions + '</select>' +
+                           '<button class="success" onclick="remoteUnlock(\'' + pc.socketId + '\')">Unlock</button>';
             } else {
-              actionHtml = `<button class="danger" onclick="forceLock('${pc.socketId}')">Force Lock</button>`;
+              actionHtml = '<button class="danger" onclick="forceLock(\'' + pc.socketId + '\')">Force Lock</button>';
             }
 
-            pcTable.innerHTML += `<tr>
-              <td>${pc.pcName}</td>
-              <td style="color:${pc.status === 'LOCKED' ? '#f87171' : '#4ade80'}">${pc.status}</td>
-              <td>${pc.user || '-'}</td>
-              <td>${actionHtml}</td>
-            </tr>`;
+            pcTable.innerHTML += '<tr>' +
+              '<td>' + pc.pcName + '</td>' +
+              '<td style="color:' + (pc.status === 'LOCKED' ? '#f87171' : '#4ade80') + '">' + pc.status + '</td>' +
+              '<td>' + (pc.user || '-') + '</td>' +
+              '<td>' + actionHtml + '</td>' +
+            '</tr>';
           });
 
           const userTable = document.getElementById('userTable');
           userTable.innerHTML = '<tr><th>Username</th><th>Balance</th></tr>';
           Object.values(data.users).forEach(u => {
-            userTable.innerHTML += `<tr><td>${u.username}</td><td>$${u.balance.toFixed(2)}</td></tr>`;
+            userTable.innerHTML += '<tr><td>' + u.username + '</td><td>$' + u.balance.toFixed(2) + '</td></tr>';
           });
         }
 
@@ -136,7 +134,7 @@ app.get('/', (req, res) => {
         }
 
         async function remoteUnlock(socketId) {
-          const selectElem = document.getElementById(`user-select-${socketId}`);
+          const selectElem = document.getElementById('user-select-' + socketId);
           const username = selectElem.value;
           const res = await fetch('/api/remote-unlock', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
