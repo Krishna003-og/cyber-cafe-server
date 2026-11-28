@@ -207,3 +207,19 @@ setInterval(() => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+// Admin API: Remote Unlock a PC for a specific user
+app.post('/api/remote-unlock', (req, res) => {
+  const { socketId, username } = req.body;
+  const user = users[username];
+
+  if (!activePCs[socketId]) return res.status(404).json({ error: "PC not found" });
+  if (!user) return res.status(404).json({ error: "User not found" });
+  if (user.balance <= 0.01) return res.status(400).json({ error: "Insufficient balance" });
+
+  activePCs[socketId].status = "UNLOCKED";
+  activePCs[socketId].user = username;
+
+  io.to(socketId).emit('unlock_pc', { username, balance: user.balance });
+  io.emit('admin_update');
+  res.json({ success: true });
+});
