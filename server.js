@@ -15,6 +15,8 @@ const users = {
   "sam":  { username: "sam",  password: "123", balance: 0.05 }
 };
 
+const activePCs = {};
+
 app.get('/', (req, res) => {
   res.send(`
     <!DOCTYPE html>
@@ -147,81 +149,74 @@ app.get('/', (req, res) => {
   `);
 });
 
-app.get('/api/status', async (req, res) => {
-  const sockets = await io.fetchSockets();
-  const activePCs = {};
-  for (const s of sockets) {
-    if (s.data && s.data.pcName) {
-      activePCs[s.id] = {
-        socketId: s.id,
-        pcName: s.data.pcName,
-        status: s.data.status || "LOCKED",
-        user: s.data.user || null
-      };
-    }
-  }
+app.get('/api/status', (req, res) => {
   res.json({ users, activePCs });
 });
 
-app.post('/api/remote-unlock', async (req, res) => {
+app.post('/api/remote-unlock', (req, res) => {
   const { socketId, username } = req.body;
   const user = users[username];
-  const sockets = await io.fetchSockets();
-  const targetSocket = sockets.find(s => s.id === socketId);
+  const pc = activePCs[socketId];
 
-  if (!targetSocket || !user) return res.status(404).json({ error: "Not found" });
+  if (!pc || !user) return res.status(404).json({ error: "Not found" });
 
-  targetSocket.data.status = "UNLOCKED";
-  targetSocket.data.user = username;
+  pc.status = "UNLOCKED";
+  pc.user = username;
   
-  targetSocket.emit('unlock_pc', { username, balance: user.balance });
+  io.to(socketId).emit('unlock_pc', { username, balance: user.balance });
   io.emit('admin_update');
   res.json({ success: true });
 });
 
-app.post('/api/force-lock', async (req, res) => {
+app.post('/api/force-lock', (req, res) => {
   const { socketId } = req.body;
-  const sockets = await io.fetchSockets();
-  const targetSocket = sockets.find(s => s.id === socketId);
+  const pc = activePCs[socketId];
 
-  if (targetSocket) {
-    targetSocket.data.status = "LOCKED";
-    targetSocket.data.user = null;
-    targetSocket.emit('lock_pc', { reason: "Locked by Admin" });
+  if (pc) {
+    pc.status = "LOCKED";
+    pc.user = null;
+    io.to(socketId).emit('lock_pc', { reason: "Locked by Admin" });
     io.emit('admin_update');
   }
   res.json({ success: true });
 });
 
 io.on('connection', (socket) => {
-  socket.data.status = "LOCKED";
-  socket.data.user = null;
-
   socket.on('register_pc', (data) => {
-    socket.data.pcName = data.pcName;
+    activePCs[socket.id] = {
+      socketId: socket.id,
+      pcName: data.pcName,
+      status: "LOCKED",
+      user: null
+    };
     console.log(`PC Registered: ${data.pcName} (${socket.id})`);
     io.emit('admin_update');
   });
 
-  socket.disconnectSockets = () => {};
+  socket.on('disconnect', () => {
+    if (activePCs[socket.id]) {
+      console.log(`PC Disconnected: ${activePCs[socket.id].pcName} (${socket.id})`);
+      delete activePCs[socket.id];
+      io.emit('admin_update');
+    }
+  });
 });
 
 // Billing Loop
-setInterval(async () => {
-  const sockets = await io.fetchSockets();
-  for (const socket of sockets) {
-    if (socket.data.status === "UNLOCKED" && socket.data.user) {
-      const user = users[socket.data.user];
+setInterval(() => {
+  for (const [socketId, pc] of Object.entries(activePCs)) {
+    if (pc.status === "UNLOCKED" && pc.user) {
+      const user = users[pc.user];
       if (user) {
         user.balance -= COST_PER_SECOND;
         if (user.balance <= 0) {
           user.balance = 0;
-          socket.data.status = "LOCKED";
-          socket.data.user = null;
-          socket.emit('lock_pc', { reason: "Balance exhausted" });
+          pc.status = "LOCKED";
+          pc.user = null;
+          io.to(socketId).emit('lock_pc', { reason: "Balance exhausted" });
           io.emit('admin_update');
         } else {
-          socket.emit('balance_tick', { balance: user.balance });
+          io.to(socketId).emit('balance_tick', { balance: user.balance });
         }
       }
     }
