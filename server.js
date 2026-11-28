@@ -8,14 +8,14 @@ const io = new Server(server, { cors: { origin: "*" } });
 
 app.use(express.json());
 
-const COST_PER_SECOND = 6.00 / 3600; 
+// Billing rate: $6.00/hr -> $0.00166/sec
+const RATE_PER_SECOND = 6.00 / 3600;
 
-const users = {
-  "alex": { username: "alex", password: "123", balance: 5.00 },
-  "sam":  { username: "sam",  password: "123", balance: 0.05 }
+const members = {
+  "alex": { username: "alex", password: "123", balance: 15.00 },
+  "sam":  { username: "sam",  password: "123", balance: 8.50 },
+  "jordan": { username: "jordan", password: "123", balance: 20.00 }
 };
-
-const activePCs = {};
 
 app.get('/', (req, res) => {
   res.send(`
@@ -24,60 +24,96 @@ app.get('/', (req, res) => {
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>CyberCafe Command Hub</title>
-      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+      <title>CyberSphere // Command OS</title>
+      <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
       <style>
         :root {
-          --bg-main: #0b0f19;
-          --bg-card: #111827;
-          --border-color: #1f2937;
-          --accent-cyan: #38bdf8;
-          --accent-green: #4ade80;
-          --accent-red: #f87171;
-          --text-main: #f9fafb;
-          --text-muted: #9ca3af;
+          --bg-base: #060913;
+          --bg-panel: rgba(17, 24, 39, 0.7);
+          --border-glass: rgba(255, 255, 255, 0.08);
+          --accent-neon: #06b6d4;
+          --accent-success: #10b981;
+          --accent-danger: #ef4444;
+          --text-main: #f8fafc;
+          --text-muted: #64748b;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
-        body { background-color: var(--bg-main); color: var(--text-main); padding: 30px; }
-        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid var(--border-color); padding-bottom: 20px; }
-        header h1 { font-size: 24px; font-weight: 700; color: var(--accent-cyan); }
-        .badge { background: rgba(56, 189, 248, 0.1); color: var(--accent-cyan); padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
-        .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
-        .card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; margin-bottom: 24px; }
-        .card h2 { font-size: 16px; font-weight: 600; margin-bottom: 16px; color: var(--text-main); display: flex; justify-content: space-between; align-items: center; }
-        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-        th { text-align: left; padding: 10px 12px; font-size: 12px; font-weight: 600; color: var(--text-muted); border-bottom: 1px solid var(--border-color); text-transform: uppercase; }
-        td { padding: 12px; font-size: 14px; border-bottom: 1px solid var(--border-color); }
-        input, select { background: #030712; border: 1px solid var(--border-color); color: var(--text-main); padding: 10px 14px; border-radius: 8px; font-size: 14px; width: 100%; margin-bottom: 12px; outline: none; }
-        button { background: var(--accent-cyan); color: #030712; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%; }
-        button.danger { background: var(--accent-red); color: white; width: auto; padding: 6px 12px; font-size: 12px; }
-        button.success { background: var(--accent-green); width: auto; padding: 6px 12px; font-size: 12px; }
-        .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; }
-        .status-locked { background: rgba(248, 113, 113, 0.1); color: var(--accent-red); }
-        .status-unlocked { background: rgba(74, 222, 128, 0.1); color: var(--accent-green); }
-        .empty-state { color: var(--text-muted); text-align: center; padding: 24px; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background-color: var(--bg-base); color: var(--text-main); min-height: 100vh; padding: 40px; background-image: radial-gradient(circle at 10% 20%, rgba(6, 182, 212, 0.05) 0%, transparent 40%); }
+        
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; border-bottom: 1px solid var(--border-glass); padding-bottom: 24px; }
+        .logo-area h1 { font-size: 22px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 10px; letter-spacing: -0.5px; }
+        .logo-area span { color: var(--accent-neon); }
+        .system-badge { background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.3); color: var(--accent-neon); padding: 8px 16px; border-radius: 30px; font-size: 11px; font-weight: 700; letter-spacing: 1px; display: flex; align-items: center; gap: 8px; }
+        .pulse-dot { width: 8px; height: 8px; background: var(--accent-neon); border-radius: 50%; box-shadow: 0 0 10px var(--accent-neon); animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { transform: scale(0.95); opacity: 0.8; } 50% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(0.95); opacity: 0.8; } }
+
+        .dashboard-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 30px; }
+        @media (max-width: 1100px) { .dashboard-grid { grid-template-columns: 1fr; } }
+
+        .glass-card { background: var(--bg-panel); backdrop-filter: blur(16px); border: 1px solid var(--border-glass); border-radius: 20px; padding: 30px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4); margin-bottom: 30px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        .card-header h2 { font-size: 16px; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 10px; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; padding: 12px 16px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border-glass); }
+        td { padding: 16px; font-size: 14px; border-bottom: 1px solid var(--border-glass); vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+
+        .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+        .status-pill.locked { background: rgba(239, 68, 68, 0.1); color: var(--accent-danger); border: 1px solid rgba(239, 68, 68, 0.2); }
+        .status-pill.unlocked { background: rgba(16, 185, 129, 0.1); color: var(--accent-success); border: 1px solid rgba(16, 185, 129, 0.2); }
+
+        select, input { background: #030712; border: 1px solid var(--border-glass); color: var(--text-main); padding: 12px 16px; border-radius: 12px; font-size: 14px; width: 100%; margin-bottom: 14px; outline: none; transition: all 0.3s; }
+        select:focus, input:focus { border-color: var(--accent-neon); box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15); }
+
+        .btn { background: var(--accent-neon); color: #030712; border: none; padding: 12px 20px; border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer; transition: all 0.2s; width: 100%; text-transform: uppercase; letter-spacing: 0.5px; }
+        .btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        .btn.danger { background: var(--accent-danger); color: white; width: auto; padding: 8px 16px; font-size: 11px; }
+        .btn.success { background: var(--accent-success); color: #030712; width: auto; padding: 8px 16px; font-size: 11px; }
+
+        .empty-state { text-align: center; padding: 40px; color: var(--text-muted); font-size: 14px; }
+        .action-group { display: flex; gap: 8px; align-items: center; }
       </style>
     </head>
     <body>
       <header>
-        <h1>⚡ CyberCafe Command Hub</h1>
-        <div class="badge" id="connStatus">CONNECTING...</div>
+        <div class="logo-area">
+          <h1>⚡ CYBER<span>SPHERE</span> OS</h1>
+        </div>
+        <div class="system-badge">
+          <div class="pulse-dot"></div>
+          <span id="syncStatus">LIVE TELEMETRY ACTIVE</span>
+        </div>
       </header>
 
-      <div class="grid">
+      <div class="dashboard-grid">
         <div>
-          <div class="card">
-            <h2>🖥️ Active Terminals <span id="pcCount" style="font-size: 12px; color: var(--accent-cyan);">0 online</span></h2>
-            <table id="pcTable">
-              <tr><th>Terminal Name</th><th>Status</th><th>Session User</th><th>Action</th></tr>
+          <div class="glass-card">
+            <div class="card-header">
+              <h2>🖥️ Terminal Grid</h2>
+              <span id="activeCount" style="font-size: 12px; color: var(--accent-neon); font-weight: 600;">0 Terminals Connected</span>
+            </div>
+            <table>
+              <thead>
+                <tr><th>Terminal ID</th><th>State</th><th>Active Operator</th><th>Command Control</th></tr>
+              </thead>
+              <tbody id="terminalTable">
+                <tr><td colspan="4" class="empty-state">Awaiting terminal handshakes...</td></tr>
+              </tbody>
             </table>
           </div>
         </div>
+
         <div>
-          <div class="card">
-            <h2>👥 Member Accounts</h2>
-            <table id="userTable">
-              <tr><th>Username</th><th>Balance</th></tr>
+          <div class="glass-card">
+            <div class="card-header">
+              <h2>👤 Member Database</h2>
+            </div>
+            <table>
+              <thead>
+                <tr><th>Handle</th><th>Credit Balance</th></tr>
+              </thead>
+              <tbody id="memberTable"></tbody>
             </table>
           </div>
         </div>
@@ -86,153 +122,155 @@ app.get('/', (req, res) => {
       <script src="/socket.io/socket.io.js"></script>
       <script>
         const socket = io({ transports: ['websocket', 'polling'] });
-        
+
         socket.on('connect', () => {
-          document.getElementById('connStatus').innerText = 'LIVE SYNC ACTIVE';
-          document.getElementById('connStatus').style.color = '#4ade80';
+          document.getElementById('syncStatus').innerText = 'LIVE TELEMETRY ACTIVE';
         });
-        
+
         socket.on('disconnect', () => {
-          document.getElementById('connStatus').innerText = 'DISCONNECTED';
-          document.getElementById('connStatus').style.color = '#f87171';
+          document.getElementById('syncStatus').innerText = 'CONNECTION LOST';
+          document.getElementById('syncStatus').style.color = 'var(--accent-danger)';
         });
 
-        socket.on('admin_update', loadData);
+        socket.on('state_sync', renderDashboard);
 
-        async function loadData() {
+        async function renderDashboard() {
           try {
-            const res = await fetch('/api/status');
+            const res = await fetch('/api/telemetry');
             const data = await res.json();
-            const pcTable = document.getElementById('pcTable');
-            const pcs = Object.values(data.activePCs);
             
-            document.getElementById('pcCount').innerText = pcs.length + ' online';
-
-            if (pcs.length === 0) {
-              pcTable.innerHTML = '<tr><td colspan="4" class="empty-state">No client terminals connected.</td></tr>';
+            const terminals = Object.values(data.terminals);
+            document.getElementById('activeCount').innerText = terminals.length + ' Terminals Connected';
+            
+            const termTable = document.getElementById('terminalTable');
+            if (terminals.length === 0) {
+              termTable.innerHTML = '<tr><td colspan="4" class="empty-state">Awaiting terminal handshakes...</td></tr>';
             } else {
-              pcTable.innerHTML = '<tr><th>Terminal Name</th><th>Status</th><th>Session User</th><th>Action</th></tr>';
-              pcs.forEach(pc => {
-                let actionHtml = '';
-                if (pc.status === 'LOCKED') {
-                  let userOptions = Object.keys(data.users).map(u => '<option value="' + u + '">' + u + ' ($' + data.users[u].balance.toFixed(2) + ')</option>').join('');
-                  actionHtml = '<div style="display:flex; gap:6px;"><select id="user-select-' + pc.socketId + '" style="margin:0; padding:6px;">' + userOptions + '</select>' +
-                               '<button class="success" onclick="remoteUnlock(\'' + pc.socketId + '\')">Unlock</button></div>';
+              termTable.innerHTML = '';
+              terminals.forEach(term => {
+                let actionMarkup = '';
+                if (term.state === 'LOCKED') {
+                  let options = Object.keys(data.members).map(m => '<option value="' + m + '">' + m + ' ($' + data.members[m].balance.toFixed(2) + ')</option>').join('');
+                  actionMarkup = '<div class="action-group"><select id="sel-' + term.id + '" style="margin:0; padding:8px;">' + options + '</select>' +
+                                 '<button class="btn success" onclick="executeUnlock(\'' + term.id + '\')">Authorize</button></div>';
                 } else {
-                  actionHtml = '<button class="danger" onclick="forceLock(\'' + pc.socketId + '\')">Force Lock</button>';
+                  actionMarkup = '<button class="btn danger" onclick="executeLock(\'' + term.id + '\')">Lockdown</button>';
                 }
 
-                pcTable.innerHTML += '<tr>' +
-                  '<td style="font-weight:600;">' + pc.pcName + '</td>' +
-                  '<td><span class="status-pill ' + (pc.status === 'LOCKED' ? 'status-locked' : 'status-unlocked') + '">' + pc.status + '</span></td>' +
-                  '<td>' + (pc.user || '-') + '</td>' +
-                  '<td>' + actionHtml + '</td>' +
+                termTable.innerHTML += '<tr>' +
+                  '<td style="font-weight: 600;">' + term.name + '</td>' +
+                  '<td><span class="status-pill ' + term.state.toLowerCase() + '">' + term.state + '</span></td>' +
+                  '<td>' + (term.operator || 'None') + '</td>' +
+                  '<td>' + actionMarkup + '</td>' +
                 '</tr>';
               });
             }
 
-            const userTable = document.getElementById('userTable');
-            userTable.innerHTML = '<tr><th>Username</th><th>Balance</th></tr>';
-            Object.values(data.users).forEach(u => {
-              userTable.innerHTML += '<tr><td>' + u.username + '</td><td style="color: var(--accent-green); font-weight:600;">$' + u.balance.toFixed(2) + '</td></tr>';
+            const memTable = document.getElementById('memberTable');
+            memTable.innerHTML = '';
+            Object.values(data.members).forEach(m => {
+              memTable.innerHTML += '<tr><td>' + m.username + '</td><td style="color: var(--accent-success); font-weight: 600;">$' + m.balance.toFixed(2) + '</td></tr>';
             });
-          } catch (err) {
-            console.error('Failed to load dashboard state:', err);
+          } catch (e) {
+            console.error('Telemetry sync error:', e);
           }
         }
 
-        async function remoteUnlock(socketId) {
-          const username = document.getElementById('user-select-' + socketId).value;
-          await fetch('/api/remote-unlock', {
+        async function executeUnlock(socketId) {
+          const operator = document.getElementById('sel-' + socketId).value;
+          await fetch('/api/command/unlock', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ socketId, username })
+            body: JSON.stringify({ socketId, operator })
           });
-          loadData();
+          renderDashboard();
         }
 
-        async function forceLock(socketId) {
-          await fetch('/api/force-lock', {
+        async function executeLock(socketId) {
+          await fetch('/api/command/lock', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ socketId })
           });
-          loadData();
+          renderDashboard();
         }
 
-        setInterval(loadData, 2000);
-        loadData();
+        setInterval(renderDashboard, 2000);
+        renderDashboard();
       </script>
     </body>
     </html>
   `);
 });
 
-app.get('/api/status', (req, res) => {
-  res.json({ users, activePCs });
+const activeTerminals = {};
+
+app.get('/api/telemetry', (req, res) => {
+  res.json({ members, terminals: activeTerminals });
 });
 
-app.post('/api/remote-unlock', (req, res) => {
-  const { socketId, username } = req.body;
-  const user = users[username];
-  const pc = activePCs[socketId];
+app.post('/api/command/unlock', (req, res) => {
+  const { socketId, operator } = req.body;
+  const term = activeTerminals[socketId];
+  const mem = members[operator];
 
-  if (!pc || !user) return res.status(404).json({ error: "Not found" });
+  if (!term || !mem) return res.status(404).json({ error: "Target not found" });
 
-  pc.status = "UNLOCKED";
-  pc.user = username;
-  
-  io.to(socketId).emit('unlock_pc', { username, balance: user.balance });
-  io.emit('admin_update');
+  term.state = "UNLOCKED";
+  term.operator = operator;
+
+  io.to(socketId).emit('directive_unlock', { operator, balance: mem.balance });
+  io.emit('state_sync');
   res.json({ success: true });
 });
 
-app.post('/api/force-lock', (req, res) => {
+app.post('/api/command/lock', (req, res) => {
   const { socketId } = req.body;
-  const pc = activePCs[socketId];
+  const term = activeTerminals[socketId];
 
-  if (pc) {
-    pc.status = "LOCKED";
-    pc.user = null;
-    io.to(socketId).emit('lock_pc', { reason: "Locked by Admin" });
-    io.emit('admin_update');
+  if (term) {
+    term.state = "LOCKED";
+    term.operator = null;
+    io.to(socketId).emit('directive_lock', { reason: "Restricted by Command Hub" });
+    io.emit('state_sync');
   }
   res.json({ success: true });
 });
 
 io.on('connection', (socket) => {
-  socket.on('register_pc', (data) => {
-    activePCs[socket.id] = {
-      socketId: socket.id,
-      pcName: data.pcName,
-      status: "LOCKED",
-      user: null
+  socket.on('register_terminal', (data) => {
+    activeTerminals[socket.id] = {
+      id: socket.id,
+      name: data.terminalName,
+      state: "LOCKED",
+      operator: null
     };
-    console.log(`PC Registered successfully: ${data.pcName} (${socket.id})`);
-    io.emit('admin_update');
+    console.log(`[TERMINAL ONLINE] ${data.terminalName} -> ID: ${socket.id}`);
+    io.emit('state_sync');
   });
 
   socket.on('disconnect', () => {
-    if (activePCs[socket.id]) {
-      console.log(`PC Disconnected: ${activePCs[socket.id].pcName} (${socket.id})`);
-      delete activePCs[socket.id];
-      io.emit('admin_update');
+    if (activeTerminals[socket.id]) {
+      console.log(`[TERMINAL OFFLINE] ${activeTerminals[socket.id].name}`);
+      delete activeTerminals[socket.id];
+      io.emit('state_sync');
     }
   });
 });
 
+// Autonomous billing algorithm
 setInterval(() => {
-  for (const [socketId, pc] of Object.entries(activePCs)) {
-    if (pc.status === "UNLOCKED" && pc.user) {
-      const user = users[pc.user];
-      if (user) {
-        user.balance -= COST_PER_SECOND;
-        if (user.balance <= 0) {
-          user.balance = 0;
-          pc.status = "LOCKED";
-          pc.user = null;
-          io.to(socketId).emit('lock_pc', { reason: "Balance exhausted" });
-          io.emit('admin_update');
+  for (const [socketId, term] of Object.entries(activeTerminals)) {
+    if (term.state === "UNLOCKED" && term.operator) {
+      const mem = members[term.operator];
+      if (mem) {
+        mem.balance -= RATE_PER_SECOND;
+        if (mem.balance <= 0) {
+          mem.balance = 0;
+          term.state = "LOCKED";
+          term.operator = null;
+          io.to(socketId).emit('directive_lock', { reason: "Credit Balance Depleted" });
+          io.emit('state_sync');
         } else {
-          io.to(socketId).emit('balance_tick', { balance: user.balance });
+          io.to(socketId).emit('telemetry_tick', { balance: mem.balance });
         }
       }
     }
@@ -240,4 +278,4 @@ setInterval(() => {
 }, 1000);
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+server.listen(PORT, () => console.log(`CyberSphere Engine online on port ${PORT}`));
