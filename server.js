@@ -149,11 +149,13 @@ app.get('/', (req, res) => {
               terminals.forEach(term => {
                 let actionMarkup = '';
                 if (term.state === 'LOCKED') {
-                  let options = Object.keys(data.members).map(m => '<option value="' + m + '">' + m + ' ($' + data.members[m].balance.toFixed(2) + ')</option>').join('');
+                  let options = Object.keys(data.members).map(function(m) {
+                    return '<option value="' + m + '">' + m + ' ($' + data.members[m].balance.toFixed(2) + ')</option>';
+                  }).join('');
                   actionMarkup = '<div class="action-group"><select id="sel-' + term.id + '" style="margin:0; padding:8px;">' + options + '</select>' +
-                                 '<button class="btn success" onclick="executeUnlock(\'' + term.id + '\')">Authorize</button></div>';
+                                 '<button class="btn success" onclick="executeUnlock(\\'' + term.id + '\\')">Authorize</button></div>';
                 } else {
-                  actionMarkup = '<button class="btn danger" onclick="executeLock(\'' + term.id + '\')">Lockdown</button>';
+                  actionMarkup = '<button class="btn danger" onclick="executeLock(\\'' + term.id + '\\')">Lockdown</button>';
                 }
 
                 termTable.innerHTML += '<tr>' +
@@ -167,7 +169,7 @@ app.get('/', (req, res) => {
 
             const memTable = document.getElementById('memberTable');
             memTable.innerHTML = '';
-            Object.values(data.members).forEach(m => {
+            Object.values(data.members).forEach(function(m) {
               memTable.innerHTML += '<tr><td>' + m.username + '</td><td style="color: var(--accent-success); font-weight: 600;">$' + m.balance.toFixed(2) + '</td></tr>';
             });
           } catch (e) {
@@ -257,7 +259,6 @@ io.on('connection', (socket) => {
   });
 });
 
-// Autonomous billing algorithm
 setInterval(async () => {
   const sockets = await io.fetchSockets();
   for (const socket of sockets) {
