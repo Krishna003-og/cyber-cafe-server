@@ -11,8 +11,8 @@ app.use(express.json());
 const RATE_PER_SECOND = 6.00 / 3600;
 
 const members = {
-  "alex": { username: "alex", password: "123", balance: 15.00 },
-  "sam":  { username: "sam",  password: "123", balance: 8.50 },
+  "alex":   { username: "alex",   password: "123", balance: 15.00 },
+  "sam":    { username: "sam",    password: "123", balance: 8.50 },
   "jordan": { username: "jordan", password: "123", balance: 20.00 }
 };
 
@@ -33,6 +33,7 @@ app.get('/', (req, res) => {
           --accent-neon: #06b6d4;
           --accent-success: #10b981;
           --accent-danger: #ef4444;
+          --accent-warn: #f59e0b;
           --text-main: #f8fafc;
           --text-muted: #64748b;
         }
@@ -61,6 +62,9 @@ app.get('/', (req, res) => {
         .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
         .status-pill.locked { background: rgba(239, 68, 68, 0.1); color: var(--accent-danger); border: 1px solid rgba(239, 68, 68, 0.2); }
         .status-pill.unlocked { background: rgba(16, 185, 129, 0.1); color: var(--accent-success); border: 1px solid rgba(16, 185, 129, 0.2); }
+        .mode-tag { font-size: 11px; padding: 3px 8px; border-radius: 6px; font-weight: 600; margin-left: 6px; }
+        .mode-postpaid { background: rgba(245, 158, 11, 0.15); color: var(--accent-warn); }
+        .mode-prepaid { background: rgba(6, 182, 212, 0.15); color: var(--accent-neon); }
 
         select, input { background: #030712; border: 1px solid var(--border-glass); color: var(--text-main); padding: 12px 16px; border-radius: 12px; font-size: 14px; width: 100%; margin-bottom: 14px; outline: none; transition: all 0.3s; }
         select:focus, input:focus { border-color: var(--accent-neon); box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15); }
@@ -89,15 +93,15 @@ app.get('/', (req, res) => {
         <div>
           <div class="glass-card">
             <div class="card-header">
-              <h2>🖥️ Terminal Grid</h2>
-              <span id="activeCount" style="font-size: 12px; color: var(--accent-neon); font-weight: 600;">0 Terminals Connected</span>
+              <h2>🖥️ Computer Grid</h2>
+              <span id="activeCount" style="font-size: 12px; color: var(--accent-neon); font-weight: 600;">0 Computers Connected</span>
             </div>
             <table>
               <thead>
-                <tr><th>Terminal ID</th><th>State</th><th>Active Operator</th><th>Command Control</th></tr>
+                <tr><th>Computer Name</th><th>State</th><th>Active User / Tab</th><th>Command Control</th></tr>
               </thead>
-              <tbody id="terminalTable">
-                <tr><td colspan="4" class="empty-state">Awaiting terminal handshakes...</td></tr>
+              <tbody id="computerTable">
+                <tr><td colspan="4" class="empty-state">Awaiting computer handshakes...</td></tr>
               </tbody>
             </table>
           </div>
@@ -138,30 +142,38 @@ app.get('/', (req, res) => {
             const res = await fetch('/api/telemetry');
             const data = await res.json();
             
-            const terminals = Object.values(data.terminals);
-            document.getElementById('activeCount').innerText = terminals.length + ' Terminals Connected';
+            const computers = Object.values(data.computers);
+            document.getElementById('activeCount').innerText = computers.length + ' Computers Connected';
             
-            const termTable = document.getElementById('terminalTable');
-            if (terminals.length === 0) {
-              termTable.innerHTML = '<tr><td colspan="4" class="empty-state">Awaiting terminal handshakes...</td></tr>';
+            const compTable = document.getElementById('computerTable');
+            if (computers.length === 0) {
+              compTable.innerHTML = '<tr><td colspan="4" class="empty-state">Awaiting computer handshakes...</td></tr>';
             } else {
-              termTable.innerHTML = '';
-              terminals.forEach(term => {
+              compTable.innerHTML = '';
+              computers.forEach(function(comp) {
                 let actionMarkup = '';
-                if (term.state === 'LOCKED') {
+                let userInfo = 'None';
+
+                if (comp.state === 'LOCKED') {
                   let options = Object.keys(data.members).map(function(m) {
                     return '<option value="' + m + '">' + m + ' ($' + data.members[m].balance.toFixed(2) + ')</option>';
                   }).join('');
-                  actionMarkup = '<div class="action-group"><select id="sel-' + term.id + '" style="margin:0; padding:8px;">' + options + '</select>' +
-                                 '<button class="btn success" onclick="executeUnlock(\\'' + term.id + '\\')">Authorize</button></div>';
+                  actionMarkup = '<div class="action-group"><select id="sel-' + comp.id + '" style="margin:0; padding:8px;">' + options + '</select>' +
+                                 '<button class="btn success" onclick="executeUnlock(\\'' + comp.id + '\\')">Authorize</button></div>';
                 } else {
-                  actionMarkup = '<button class="btn danger" onclick="executeLock(\\'' + term.id + '\\')">Lockdown</button>';
+                  if (comp.mode === 'POSTPAID') {
+                    userInfo = comp.operator + ' <span class="mode-tag mode-postpaid">DUE: $' + (comp.billDue || 0).toFixed(2) + '</span>';
+                    actionMarkup = '<button class="btn danger" onclick="executeLock(\\'' + comp.id + '\\')">End & Bill</button>';
+                  } else {
+                    userInfo = comp.operator + ' <span class="mode-tag mode-prepaid">PREPAID</span>';
+                    actionMarkup = '<button class="btn danger" onclick="executeLock(\\'' + comp.id + '\\')">Lockdown</button>';
+                  }
                 }
 
-                termTable.innerHTML += '<tr>' +
-                  '<td style="font-weight: 600;">' + term.name + '</td>' +
-                  '<td><span class="status-pill ' + term.state.toLowerCase() + '">' + term.state + '</span></td>' +
-                  '<td>' + (term.operator || 'None') + '</td>' +
+                compTable.innerHTML += '<tr>' +
+                  '<td style="font-weight: 600;">' + comp.name + '</td>' +
+                  '<td><span class="status-pill ' + comp.state.toLowerCase() + '">' + comp.state + '</span></td>' +
+                  '<td>' + userInfo + '</td>' +
                   '<td>' + actionMarkup + '</td>' +
                 '</tr>';
               });
@@ -204,18 +216,20 @@ app.get('/', (req, res) => {
 
 app.get('/api/telemetry', async (req, res) => {
   const sockets = await io.fetchSockets();
-  const terminals = {};
+  const computers = {};
   for (const s of sockets) {
     if (s.data && s.data.name) {
-      terminals[s.id] = {
+      computers[s.id] = {
         id: s.id,
         name: s.data.name,
         state: s.data.state || "LOCKED",
-        operator: s.data.operator || null
+        mode: s.data.mode || "PREPAID",
+        operator: s.data.operator || null,
+        billDue: s.data.billDue || 0
       };
     }
   }
-  res.json({ members, terminals });
+  res.json({ members, computers });
 });
 
 app.post('/api/command/unlock', async (req, res) => {
@@ -227,9 +241,11 @@ app.post('/api/command/unlock', async (req, res) => {
   if (!targetSocket || !mem) return res.status(404).json({ error: "Target not found" });
 
   targetSocket.data.state = "UNLOCKED";
+  targetSocket.data.mode = "PREPAID";
   targetSocket.data.operator = operator;
+  targetSocket.data.billDue = 0;
 
-  targetSocket.emit('directive_unlock', { operator, balance: mem.balance });
+  targetSocket.emit('directive_unlock', { mode: "PREPAID", operator, amount: mem.balance });
   io.emit('state_sync');
   res.json({ success: true });
 });
@@ -240,9 +256,16 @@ app.post('/api/command/lock', async (req, res) => {
   const targetSocket = sockets.find(s => s.id === socketId);
 
   if (targetSocket) {
+    const finalBill = targetSocket.data.billDue || 0;
+    const wasPostpaid = targetSocket.data.mode === "POSTPAID";
+    const reason = wasPostpaid 
+      ? `Session Ended. Total Bill Due: $${finalBill.toFixed(2)}\nPlease pay at the front desk.`
+      : "Locked by Command Hub";
+
     targetSocket.data.state = "LOCKED";
     targetSocket.data.operator = null;
-    targetSocket.emit('directive_lock', { reason: "Restricted by Command Hub" });
+    targetSocket.data.billDue = 0;
+    targetSocket.emit('directive_lock', { reason });
     io.emit('state_sync');
   }
   res.json({ success: true });
@@ -250,30 +273,69 @@ app.post('/api/command/lock', async (req, res) => {
 
 io.on('connection', (socket) => {
   socket.data.state = "LOCKED";
+  socket.data.mode = "PREPAID";
   socket.data.operator = null;
+  socket.data.billDue = 0;
 
-  socket.on('register_terminal', (data) => {
-    socket.data.name = data.terminalName;
-    console.log(`[TERMINAL ONLINE] ${data.terminalName} -> ID: ${socket.id}`);
+  socket.on('register_computer', (data) => {
+    socket.data.name = data.computerName;
+    console.log(`[COMPUTER ONLINE] ${data.computerName} -> ID: ${socket.id}`);
+    io.emit('state_sync');
+  });
+
+  // Customer initiates Pay-Later Credit session from client screen
+  socket.on('request_postpaid', (data) => {
+    const guestName = (data.guestName || "Guest").trim();
+    socket.data.state = "UNLOCKED";
+    socket.data.mode = "POSTPAID";
+    socket.data.operator = guestName;
+    socket.data.billDue = 0;
+
+    console.log(`[POSTPAID SESSION] ${socket.data.name} started by ${guestName}`);
+    socket.emit('directive_unlock', { mode: "POSTPAID", operator: guestName, amount: 0 });
+    io.emit('state_sync');
+  });
+
+  // Customer ends Pay-Later session and requests bill
+  socket.on('end_postpaid', () => {
+    const finalBill = socket.data.billDue || 0;
+    const guestName = socket.data.operator || "Guest";
+    console.log(`[BILL GENERATED] ${guestName} on ${socket.data.name} owes $${finalBill.toFixed(2)}`);
+
+    socket.data.state = "LOCKED";
+    socket.data.operator = null;
+    socket.data.billDue = 0;
+
+    socket.emit('directive_lock', { 
+      reason: `Session Complete (${guestName})\nTotal Bill Due: $${finalBill.toFixed(2)}\nPlease pay at the counter.` 
+    });
     io.emit('state_sync');
   });
 });
 
+// Autonomous billing & running tab loop
 setInterval(async () => {
   const sockets = await io.fetchSockets();
   for (const socket of sockets) {
     if (socket.data.state === "UNLOCKED" && socket.data.operator) {
-      const mem = members[socket.data.operator];
-      if (mem) {
-        mem.balance -= RATE_PER_SECOND;
-        if (mem.balance <= 0) {
-          mem.balance = 0;
-          socket.data.state = "LOCKED";
-          socket.data.operator = null;
-          socket.emit('directive_lock', { reason: "Credit Balance Depleted" });
-          io.emit('state_sync');
-        } else {
-          socket.emit('telemetry_tick', { balance: mem.balance });
+      if (socket.data.mode === "POSTPAID") {
+        // Accumulate bill for pay-later credit mode
+        socket.data.billDue = (socket.data.billDue || 0) + RATE_PER_SECOND;
+        socket.emit('telemetry_tick', { mode: "POSTPAID", amount: socket.data.billDue });
+      } else {
+        // Deduct from prepaid member balance
+        const mem = members[socket.data.operator];
+        if (mem) {
+          mem.balance -= RATE_PER_SECOND;
+          if (mem.balance <= 0) {
+            mem.balance = 0;
+            socket.data.state = "LOCKED";
+            socket.data.operator = null;
+            socket.emit('directive_lock', { reason: "Credit Balance Depleted" });
+            io.emit('state_sync');
+          } else {
+            socket.emit('telemetry_tick', { mode: "PREPAID", amount: mem.balance });
+          }
         }
       }
     }
