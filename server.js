@@ -23,7 +23,7 @@ app.get('/', (req, res) => {
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>CyberSphere // Command OS</title>
+      <title>CyberSphere // Enterprise Command OS</title>
       <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
       <style>
         :root {
@@ -38,14 +38,12 @@ app.get('/', (req, res) => {
           --text-muted: #64748b;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
-        body { background-color: var(--bg-base); color: var(--text-main); min-height: 100vh; padding: 40px; background-image: radial-gradient(circle at 10% 20%, rgba(6, 182, 212, 0.05) 0%, transparent 40%); }
+        body { background-color: var(--bg-base); color: var(--text-main); min-height: 100vh; padding: 40px; }
         
         header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; border-bottom: 1px solid var(--border-glass); padding-bottom: 24px; }
-        .logo-area h1 { font-size: 22px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 10px; letter-spacing: -0.5px; }
+        .logo-area h1 { font-size: 22px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 10px; }
         .logo-area span { color: var(--accent-neon); }
-        .system-badge { background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.3); color: var(--accent-neon); padding: 8px 16px; border-radius: 30px; font-size: 11px; font-weight: 700; letter-spacing: 1px; display: flex; align-items: center; gap: 8px; }
-        .pulse-dot { width: 8px; height: 8px; background: var(--accent-neon); border-radius: 50%; box-shadow: 0 0 10px var(--accent-neon); animation: pulse 2s infinite; }
-        @keyframes pulse { 0% { transform: scale(0.95); opacity: 0.8; } 50% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(0.95); opacity: 0.8; } }
+        .system-badge { background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.3); color: var(--accent-neon); padding: 8px 16px; border-radius: 30px; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
 
         .dashboard-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 30px; }
         @media (max-width: 1100px) { .dashboard-grid { grid-template-columns: 1fr; } }
@@ -55,7 +53,7 @@ app.get('/', (req, res) => {
         .card-header h2 { font-size: 16px; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 10px; }
 
         table { width: 100%; border-collapse: collapse; }
-        th { text-align: left; padding: 12px 16px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border-glass); }
+        th { text-align: left; padding: 12px 16px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border-glass); }
         td { padding: 16px; font-size: 14px; border-bottom: 1px solid var(--border-glass); vertical-align: middle; }
         tr:last-child td { border-bottom: none; }
 
@@ -66,14 +64,10 @@ app.get('/', (req, res) => {
         .mode-postpaid { background: rgba(245, 158, 11, 0.15); color: var(--accent-warn); }
         .mode-prepaid { background: rgba(6, 182, 212, 0.15); color: var(--accent-neon); }
 
-        select, input { background: #030712; border: 1px solid var(--border-glass); color: var(--text-main); padding: 12px 16px; border-radius: 12px; font-size: 14px; width: 100%; margin-bottom: 14px; outline: none; transition: all 0.3s; }
-        select:focus, input:focus { border-color: var(--accent-neon); box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15); }
-
-        .btn { background: var(--accent-neon); color: #030712; border: none; padding: 12px 20px; border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer; transition: all 0.2s; width: 100%; text-transform: uppercase; letter-spacing: 0.5px; }
-        .btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        select, input { background: #030712; border: 1px solid var(--border-glass); color: var(--text-main); padding: 12px 16px; border-radius: 12px; font-size: 14px; width: 100%; margin-bottom: 14px; outline: none; }
+        .btn { background: var(--accent-neon); color: #030712; border: none; padding: 12px 20px; border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer; text-transform: uppercase; }
         .btn.danger { background: var(--accent-danger); color: white; width: auto; padding: 8px 16px; font-size: 11px; }
         .btn.success { background: var(--accent-success); color: #030712; width: auto; padding: 8px 16px; font-size: 11px; }
-
         .empty-state { text-align: center; padding: 40px; color: var(--text-muted); font-size: 14px; }
         .action-group { display: flex; gap: 8px; align-items: center; }
       </style>
@@ -81,10 +75,9 @@ app.get('/', (req, res) => {
     <body>
       <header>
         <div class="logo-area">
-          <h1>⚡ CYBER<span>SPHERE</span> OS</h1>
+          <h1>⚡ CYBER<span>SPHERE</span> ENTERPRISE</h1>
         </div>
         <div class="system-badge">
-          <div class="pulse-dot"></div>
           <span id="syncStatus">LIVE TELEMETRY ACTIVE</span>
         </div>
       </header>
@@ -98,7 +91,7 @@ app.get('/', (req, res) => {
             </div>
             <table>
               <thead>
-                <tr><th>Computer Name</th><th>State</th><th>Active User / Tab</th><th>Command Control</th></tr>
+                <tr><th>Computer Name</th><th>State</th><th>Active User / Session</th><th>Command Control</th></tr>
               </thead>
               <tbody id="computerTable">
                 <tr><td colspan="4" class="empty-state">Awaiting computer handshakes...</td></tr>
@@ -283,47 +276,59 @@ io.on('connection', (socket) => {
     io.emit('state_sync');
   });
 
-  // Customer initiates Pay-Later Credit session from client screen
-  socket.on('request_postpaid', (data) => {
-    const guestName = (data.guestName || "Guest").trim();
-    socket.data.state = "UNLOCKED";
-    socket.data.mode = "POSTPAID";
-    socket.data.operator = guestName;
-    socket.data.billDue = 0;
+  // Client requests login via client-side credentials or time-credit mode
+  socket.on('client_login', (data) => {
+    const userType = data.type; // 'member' or 'postpaid'
+    const username = (data.username || "").trim();
 
-    console.log(`[POSTPAID SESSION] ${socket.data.name} started by ${guestName}`);
-    socket.emit('directive_unlock', { mode: "POSTPAID", operator: guestName, amount: 0 });
-    io.emit('state_sync');
+    if (userType === 'member') {
+      const mem = members[username];
+      if (mem && mem.balance > 0) {
+        socket.data.state = "UNLOCKED";
+        socket.data.mode = "PREPAID";
+        socket.data.operator = username;
+        socket.emit('directive_unlock', { mode: "PREPAID", operator: username, amount: mem.balance });
+        io.emit('state_sync');
+      } else {
+        socket.emit('login_error', { message: "Invalid member or zero balance." });
+      }
+    } else if (userType === 'postpaid') {
+      const guestName = username || "Guest";
+      socket.data.state = "UNLOCKED";
+      socket.data.mode = "POSTPAID";
+      socket.data.operator = guestName;
+      socket.data.billDue = 0;
+      socket.emit('directive_unlock', { mode: "POSTPAID", operator: guestName, amount: 0 });
+      io.emit('state_sync');
+    }
   });
 
-  // Customer ends Pay-Later session and requests bill
-  socket.on('end_postpaid', () => {
+  socket.on('end_session', () => {
     const finalBill = socket.data.billDue || 0;
-    const guestName = socket.data.operator || "Guest";
-    console.log(`[BILL GENERATED] ${guestName} on ${socket.data.name} owes $${finalBill.toFixed(2)}`);
+    const operator = socket.data.operator || "User";
+    const wasPostpaid = socket.data.mode === "POSTPAID";
 
     socket.data.state = "LOCKED";
     socket.data.operator = null;
     socket.data.billDue = 0;
 
-    socket.emit('directive_lock', { 
-      reason: `Session Complete (${guestName})\nTotal Bill Due: $${finalBill.toFixed(2)}\nPlease pay at the counter.` 
-    });
+    const reason = wasPostpaid 
+      ? `Session Complete (${operator})\nTotal Bill Due: $${finalBill.toFixed(2)}\nPlease pay at the counter.` 
+      : "Session Ended by User";
+
+    socket.emit('directive_lock', { reason });
     io.emit('state_sync');
   });
 });
 
-// Autonomous billing & running tab loop
 setInterval(async () => {
   const sockets = await io.fetchSockets();
   for (const socket of sockets) {
     if (socket.data.state === "UNLOCKED" && socket.data.operator) {
       if (socket.data.mode === "POSTPAID") {
-        // Accumulate bill for pay-later credit mode
         socket.data.billDue = (socket.data.billDue || 0) + RATE_PER_SECOND;
         socket.emit('telemetry_tick', { mode: "POSTPAID", amount: socket.data.billDue });
       } else {
-        // Deduct from prepaid member balance
         const mem = members[socket.data.operator];
         if (mem) {
           mem.balance -= RATE_PER_SECOND;
@@ -343,4 +348,4 @@ setInterval(async () => {
 }, 1000);
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`CyberSphere Engine online on port ${PORT}`));
+server.listen(PORT, () => console.log(`CyberSphere Enterprise Engine online on port ${PORT}`));
