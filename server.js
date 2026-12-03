@@ -23,106 +23,98 @@ app.get('/', (req, res) => {
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>CYBERSPHERE // GAMER COMMAND HUD</title>
-      <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+      <title>Cyber Cafe Command Center</title>
+      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
       <style>
         :root {
-          --bg-deep: #030712;
-          --bg-card: rgba(13, 18, 30, 0.85);
-          --neon-cyan: #00f0ff;
-          --neon-green: #00ff66;
-          --neon-pink: #ff0055;
-          --neon-yellow: #facc15;
-          --border-glow: rgba(0, 240, 255, 0.25);
+          --bg-base: #0f172a;
+          --bg-card: #1e293b;
+          --border-color: #334155;
+          --accent-blue: #38bdf8;
+          --accent-success: #22c55e;
+          --accent-danger: #ef4444;
+          --accent-warn: #f59e0b;
           --text-main: #f8fafc;
           --text-muted: #94a3b8;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Rajdhani', sans-serif; }
-        body { background-color: var(--bg-deep); color: var(--text-main); min-height: 100vh; padding: 30px; background-image: radial-gradient(circle at 50% 0%, rgba(0, 240, 255, 0.08) 0%, transparent 60%), linear-gradient(rgba(3, 7, 18, 0.9), rgba(3, 7, 18, 0.9)), repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.3) 2px, rgba(0,0,0,0.3) 4px); }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg-base); color: var(--text-main); min-height: 100vh; padding: 30px; }
         
-        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 35px; border-bottom: 2px solid var(--border-glow); padding-bottom: 20px; box-shadow: 0 4px 20px rgba(0,240,255,0.05); }
-        .logo-area h1 { font-family: 'Orbitron', sans-serif; font-size: 26px; font-weight: 900; color: var(--text-main); letter-spacing: 2px; text-shadow: 0 0 10px rgba(0,240,255,0.5); }
-        .logo-area span { color: var(--neon-cyan); }
-        .system-badge { font-family: 'Orbitron', sans-serif; background: rgba(0, 240, 255, 0.1); border: 1px solid var(--neon-cyan); color: var(--neon-cyan); padding: 8px 18px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 2px; box-shadow: 0 0 15px rgba(0,240,255,0.2); }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid var(--border-color); padding-bottom: 20px; }
+        header h1 { font-size: 20px; font-weight: 700; color: var(--text-main); }
+        .system-badge { background: rgba(56, 189, 248, 0.1); border: 1px solid var(--accent-blue); color: var(--accent-blue); padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; }
 
-        .dashboard-grid { display: grid; grid-template-columns: 1.6fr 1.2fr; gap: 30px; }
+        .dashboard-grid { display: grid; grid-template-columns: 1.6fr 1.2fr; gap: 24px; }
         @media (max-width: 1100px) { .dashboard-grid { grid-template-columns: 1fr; } }
 
-        .glass-card { background: var(--bg-card); backdrop-filter: blur(12px); border: 1px solid var(--border-glow); border-radius: 8px; padding: 25px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6), inset 0 0 15px rgba(0, 240, 255, 0.03); margin-bottom: 25px; }
-        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 12px; }
-        .card-header h2 { font-family: 'Orbitron', sans-serif; font-size: 15px; font-weight: 700; color: var(--neon-cyan); letter-spacing: 1px; text-transform: uppercase; }
+        .card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .card-header h2 { font-size: 15px; font-weight: 600; color: var(--text-main); }
 
         table { width: 100%; border-collapse: collapse; }
-        th { text-align: left; padding: 10px 12px; font-family: 'Orbitron', sans-serif; font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid rgba(255,255,255,0.1); }
-        td { padding: 12px; font-size: 15px; font-weight: 600; border-bottom: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
+        th { text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border-color); }
+        td { padding: 12px; font-size: 14px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
         tr:last-child td { border-bottom: none; }
 
-        .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 4px; font-family: 'Orbitron', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-        .status-pill.locked { background: rgba(255, 0, 85, 0.15); color: var(--neon-pink); border: 1px solid var(--neon-pink); box-shadow: 0 0 10px rgba(255,0,85,0.2); }
-        .status-pill.unlocked { background: rgba(0, 255, 102, 0.15); color: var(--neon-green); border: 1px solid var(--neon-green); box-shadow: 0 0 10px rgba(0,255,102,0.2); }
+        .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+        .status-pill.locked { background: rgba(239, 68, 68, 0.1); color: var(--accent-danger); border: 1px solid rgba(239, 68, 68, 0.2); }
+        .status-pill.unlocked { background: rgba(34, 197, 94, 0.1); color: var(--accent-success); border: 1px solid rgba(34, 197, 94, 0.2); }
         
-        .alert-badge { background: rgba(250, 204, 21, 0.2); color: var(--neon-yellow); border: 1px dashed var(--neon-yellow); padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; display: inline-block; margin-top: 4px; cursor: pointer; transition: 0.2s; }
-        .alert-badge:hover { background: rgba(250, 204, 21, 0.35); box-shadow: 0 0 10px rgba(250,204,21,0.4); }
+        .alert-badge { background: rgba(245, 158, 11, 0.15); color: var(--accent-warn); border: 1px solid rgba(245, 158, 11, 0.3); padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-block; margin-top: 4px; cursor: pointer; }
 
-        select, input { background: #020617; border: 1px solid rgba(0, 240, 255, 0.3); color: var(--text-main); padding: 10px 14px; border-radius: 6px; font-size: 14px; font-weight: 600; width: 100%; outline: none; transition: 0.2s; }
-        select:focus, input:focus { border-color: var(--neon-cyan); box-shadow: 0 0 10px rgba(0, 240, 255, 0.3); }
+        select, input { background: #0f172a; border: 1px solid var(--border-color); color: var(--text-main); padding: 8px 12px; border-radius: 8px; font-size: 13px; width: 100%; outline: none; }
+        select:focus, input:focus { border-color: var(--accent-blue); }
 
-        .btn { font-family: 'Orbitron', sans-serif; background: var(--neon-cyan); color: #030712; border: none; padding: 10px 16px; border-radius: 6px; font-weight: 700; font-size: 11px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; transition: 0.2s; white-space: nowrap; box-shadow: 0 0 10px rgba(0,240,255,0.3); }
-        .btn:hover { background: #fff; box-shadow: 0 0 20px #00f0ff; transform: translateY(-1px); }
-        .btn.danger { background: var(--neon-pink); color: white; box-shadow: 0 0 10px rgba(255,0,85,0.3); }
-        .btn.danger:hover { background: #fff; color: var(--neon-pink); box-shadow: 0 0 20px var(--neon-pink); }
-        .btn.success { background: var(--neon-green); color: #030712; box-shadow: 0 0 10px rgba(0,255,102,0.3); }
-        .btn.success:hover { background: #fff; box-shadow: 0 0 20px var(--neon-green); }
-        .btn.warn { background: var(--neon-yellow); color: #030712; box-shadow: 0 0 10px rgba(250,204,21,0.3); }
+        .btn { background: var(--accent-blue); color: #0f172a; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 12px; cursor: pointer; white-space: nowrap; }
+        .btn:hover { opacity: 0.9; }
+        .btn.danger { background: var(--accent-danger); color: white; width: auto; padding: 6px 12px; font-size: 11px; }
+        .btn.success { background: var(--accent-success); color: #0f172a; width: auto; padding: 6px 12px; font-size: 11px; }
+        .btn.warn { background: var(--accent-warn); color: #0f172a; width: auto; padding: 6px 10px; font-size: 11px; }
 
-        .empty-state { text-align: center; padding: 40px; color: var(--text-muted); font-size: 14px; font-style: italic; }
-        .action-group { display: flex; gap: 8px; align-items: center; }
-        .add-form { display: grid; grid-template-columns: 1.5fr 1fr auto; gap: 10px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+        .empty-state { text-align: center; padding: 30px; color: var(--text-muted); font-size: 13px; }
+        .action-group { display: flex; gap: 6px; align-items: center; }
+        .add-form { display: grid; grid-template-columns: 1.5fr 1fr auto; gap: 8px; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); }
       </style>
     </head>
     <body>
       <header>
-        <div class="logo-area">
-          <h1>⚡ CYBER<span>SPHERE</span> OS</h1>
-        </div>
-        <div class="system-badge" id="syncStatus">
-          ● TELEMETRY ONLINE
-        </div>
+        <h1>Cyber Cafe Command Center</h1>
+        <div class="system-badge" id="syncStatus">CONNECTED</div>
       </header>
 
       <div class="dashboard-grid">
         <div>
-          <div class="glass-card">
+          <div class="card">
             <div class="card-header">
-              <h2>🖥️ Battle Stations (Computers)</h2>
-              <span id="activeCount" style="font-family: 'Orbitron', sans-serif; font-size: 11px; color: var(--neon-cyan); font-weight: 700;">0 ONLINE</span>
+              <h2>Active Computers</h2>
+              <span id="activeCount" style="font-size: 12px; color: var(--accent-blue); font-weight: 600;">0 online</span>
             </div>
             <table>
               <thead>
-                <tr><th>Station ID</th><th>Status</th><th>Active Pilot / Requests</th><th>Directives</th></tr>
+                <tr><th>Computer Name</th><th>Status</th><th>Active User / Requests</th><th>Actions</th></tr>
               </thead>
               <tbody id="computerTable">
-                <tr><td colspan="4" class="empty-state">Scanning for active client terminals...</td></tr>
+                <tr><td colspan="4" class="empty-state">No computers connected.</td></tr>
               </tbody>
             </table>
           </div>
         </div>
 
         <div>
-          <div class="glass-card">
+          <div class="card">
             <div class="card-header">
-              <h2>👤 Pilot Roster (Members)</h2>
+              <h2>Member Accounts</h2>
             </div>
 
             <div class="add-form">
-              <input type="text" id="newUsername" placeholder="Pilot callsign..." />
-              <input type="number" id="newBalance" placeholder="Credits (₹)" step="100" min="0" value="500" />
-              <button class="btn" onclick="createMember()">+ Add Pilot</button>
+              <input type="text" id="newUsername" placeholder="Username" />
+              <input type="number" id="newBalance" placeholder="Balance (₹)" step="50" min="0" value="500" />
+              <button class="btn" onclick="createMember()">Add User</button>
             </div>
 
             <table>
               <thead>
-                <tr><th>Callsign</th><th>Balance</th><th>Actions</th></tr>
+                <tr><th>Username</th><th>Balance</th><th>Actions</th></tr>
               </thead>
               <tbody id="memberTable"></tbody>
             </table>
@@ -135,13 +127,13 @@ app.get('/', (req, res) => {
         const socket = io({ transports: ['websocket', 'polling'] });
 
         socket.on('connect', () => {
-          document.getElementById('syncStatus').innerText = '● TELEMETRY ONLINE';
-          document.getElementById('syncStatus').style.color = 'var(--neon-cyan)';
+          document.getElementById('syncStatus').innerText = 'CONNECTED';
+          document.getElementById('syncStatus').style.color = '#38bdf8';
         });
 
         socket.on('disconnect', () => {
-          document.getElementById('syncStatus').innerText = '✕ LINK LOST';
-          document.getElementById('syncStatus').style.color = 'var(--neon-pink)';
+          document.getElementById('syncStatus').innerText = 'DISCONNECTED';
+          document.getElementById('syncStatus').style.color = '#ef4444';
         });
 
         socket.on('state_sync', renderDashboard);
@@ -152,42 +144,42 @@ app.get('/', (req, res) => {
             const data = await res.json();
             
             const computers = Object.values(data.computers);
-            document.getElementById('activeCount').innerText = computers.length + ' ONLINE';
+            document.getElementById('activeCount').innerText = computers.length + ' online';
             
             const compTable = document.getElementById('computerTable');
             if (computers.length === 0) {
-              compTable.innerHTML = '<tr><td colspan="4" class="empty-state">Scanning for active client terminals...</td></tr>';
+              compTable.innerHTML = '<tr><td colspan="4" class="empty-state">No computers connected.</td></tr>';
             } else {
               compTable.innerHTML = '';
               computers.forEach(function(comp) {
                 let actionMarkup = '';
-                let userInfo = 'STANDBY';
+                let userInfo = 'None';
 
                 if (comp.state === 'LOCKED') {
                   const memberKeys = Object.keys(data.members);
                   if (memberKeys.length === 0) {
-                    actionMarkup = '<span style="font-size:12px; color:var(--text-muted);">Add a pilot first</span>';
+                    actionMarkup = '<span style="font-size:12px; color:var(--text-muted);">Add a user first</span>';
                   } else {
                     let options = memberKeys.map(function(m) {
-                      return '<option value="' + m + '">' + m.toUpperCase() + ' (₹' + data.members[m].balance.toFixed(2) + ')</option>';
+                      return '<option value="' + m + '">' + m + ' (₹' + data.members[m].balance.toFixed(2) + ')</option>';
                     }).join('');
-                    actionMarkup = '<div class="action-group"><select id="sel-' + comp.id + '" style="padding:6px 10px;">' + options + '</select>' +
-                                   '<button class="btn success" data-id="' + comp.id + '" onclick="executeUnlock(this.dataset.id)">Deploy</button></div>';
+                    actionMarkup = '<div class="action-group"><select id="sel-' + comp.id + '" style="padding:6px;">' + options + '</select>' +
+                                   '<button class="btn success" data-id="' + comp.id + '" onclick="executeUnlock(this.dataset.id)">Unlock</button></div>';
                   }
                 } else {
-                  userInfo = '<span style="color:var(--neon-cyan); font-weight:700;">' + comp.operator.toUpperCase() + '</span>';
+                  userInfo = comp.operator;
                   if (comp.foodRequest) {
-                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;food&quot;)">🍔 FOOD: ' + comp.foodRequest + ' [APPROVE]</span>';
+                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;food&quot;)">Food: ' + comp.foodRequest + ' (Accept)</span>';
                   }
                   if (comp.commandRequest) {
-                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;command&quot;)">⚠️ HELP: ' + comp.commandRequest + ' [RESOLVE]</span>';
+                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;command&quot;)">Help: ' + comp.commandRequest + ' (Accept)</span>';
                   }
 
-                  actionMarkup = '<button class="btn danger" data-id="' + comp.id + '" onclick="executeLock(this.dataset.id)">Lockdown</button>';
+                  actionMarkup = '<button class="btn danger" data-id="' + comp.id + '" onclick="executeLock(this.dataset.id)">Lock</button>';
                 }
 
                 compTable.innerHTML += '<tr>' +
-                  '<td style="font-family: \'Orbitron\', sans-serif; font-weight: 700; color: var(--neon-cyan);">' + comp.name + '</td>' +
+                  '<td style="font-weight: 600;">' + comp.name + '</td>' +
                   '<td><span class="status-pill ' + comp.state.toLowerCase() + '">' + comp.state + '</span></td>' +
                   '<td>' + userInfo + '</td>' +
                   '<td>' + actionMarkup + '</td>' +
@@ -198,22 +190,22 @@ app.get('/', (req, res) => {
             const memTable = document.getElementById('memberTable');
             const memberList = Object.values(data.members);
             if (memberList.length === 0) {
-              memTable.innerHTML = '<tr><td colspan="3" class="empty-state">No pilots registered.</td></tr>';
+              memTable.innerHTML = '<tr><td colspan="3" class="empty-state">No users registered.</td></tr>';
             } else {
               memTable.innerHTML = '';
               memberList.forEach(function(m) {
                 memTable.innerHTML += '<tr>' +
-                  '<td style="font-weight: 700; letter-spacing: 1px;">' + m.username.toUpperCase() + '</td>' +
-                  '<td style="color: var(--neon-green); font-family: \'Orbitron\', sans-serif; font-size: 13px;">₹' + m.balance.toFixed(2) + '</td>' +
+                  '<td style="font-weight: 600;">' + m.username + '</td>' +
+                  '<td style="color: var(--accent-success); font-weight: 600;">₹' + m.balance.toFixed(2) + '</td>' +
                   '<td><div class="action-group">' +
                     '<button class="btn warn" data-user="' + m.username + '" onclick="topupMember(this.dataset.user, 200)">+₹200</button>' +
-                    '<button class="btn danger" data-user="' + m.username + '" onclick="deleteMember(this.dataset.user)">Purge</button>' +
+                    '<button class="btn danger" data-user="' + m.username + '" onclick="deleteMember(this.dataset.user)">Remove</button>' +
                   '</div></td>' +
                 '</tr>';
               });
             }
           } catch (e) {
-            console.error('Telemetry sync error:', e);
+            console.error('Dashboard sync error:', e);
           }
         }
 
@@ -223,7 +215,7 @@ app.get('/', (req, res) => {
           const username = usernameInput.value.trim().toLowerCase();
           const balance = parseFloat(balanceInput.value) || 0;
 
-          if (!username) return alert('Please enter a pilot callsign.');
+          if (!username) return alert('Please enter a username.');
 
           const res = await fetch('/api/members/add', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -235,7 +227,7 @@ app.get('/', (req, res) => {
             renderDashboard();
           } else {
             const err = await res.json();
-            alert(err.error || 'Could not add pilot');
+            alert(err.error || 'Could not add user');
           }
         }
 
@@ -248,7 +240,7 @@ app.get('/', (req, res) => {
         }
 
         async function deleteMember(username) {
-          if (!confirm('Purge pilot "' + username + '"? Active sessions will be terminated.')) return;
+          if (!confirm('Remove user "' + username + '"? Active sessions will be locked.')) return;
           await fetch('/api/members/remove', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username })
@@ -345,7 +337,7 @@ app.post('/api/members/remove', async (req, res) => {
     if (s.data.state === "UNLOCKED" && s.data.operator === username) {
       s.data.state = "LOCKED";
       s.data.operator = null;
-      s.emit('directive_lock', { reason: "Pilot authorization revoked." });
+      s.emit('directive_lock', { reason: "Account removed by administrator." });
     }
   }
 
@@ -392,7 +384,7 @@ app.post('/api/command/lock', async (req, res) => {
     targetSocket.data.operator = null;
     targetSocket.data.foodRequest = null;
     targetSocket.data.commandRequest = null;
-    targetSocket.emit('directive_lock', { reason: "Station locked by command." });
+    targetSocket.emit('directive_lock', { reason: "Locked by administrator." });
     io.emit('state_sync');
   }
   res.json({ success: true });
@@ -416,17 +408,17 @@ io.on('connection', (socket) => {
       socket.emit('directive_unlock', { operator: username, balance: mem.balance });
       io.emit('state_sync');
     } else {
-      socket.emit('login_error', { message: "Invalid callsign or zero balance." });
+      socket.emit('login_error', { message: "Invalid username or zero balance." });
     }
   });
 
   socket.on('request_food', (data) => {
-    socket.data.foodRequest = data.item || "Energy Refuel";
+    socket.data.foodRequest = data.item || "Snack order";
     io.emit('state_sync');
   });
 
   socket.on('request_command', (data) => {
-    socket.data.commandRequest = data.action || "Assistance Required";
+    socket.data.commandRequest = data.action || "Assistance requested";
     io.emit('state_sync');
   });
 
@@ -435,7 +427,7 @@ io.on('connection', (socket) => {
     socket.data.operator = null;
     socket.data.foodRequest = null;
     socket.data.commandRequest = null;
-    socket.emit('directive_lock', { reason: "Session terminated by pilot." });
+    socket.emit('directive_lock', { reason: "Session ended." });
     io.emit('state_sync');
   });
 });
@@ -451,7 +443,7 @@ setInterval(async () => {
           mem.balance = 0;
           socket.data.state = "LOCKED";
           socket.data.operator = null;
-          socket.emit('directive_lock', { reason: "Time credit depleted!" });
+          socket.emit('directive_lock', { reason: "Time balance expired." });
           io.emit('state_sync');
         } else {
           socket.emit('telemetry_tick', { balance: mem.balance });
@@ -462,4 +454,4 @@ setInterval(async () => {
 }, 1000);
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`CyberSphere Enterprise Engine online on port ${PORT}`));
+server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
