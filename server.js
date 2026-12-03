@@ -228,19 +228,29 @@ app.get('/', (req, res) => {
           const username = usernameInput.value.trim().toLowerCase();
           const balance = parseFloat(balanceInput.value) || 0;
 
-          if (!username) return alert('Please enter a username.');
+          if (!username) {
+            alert('Please enter a username.');
+            return;
+          }
 
-          const res = await fetch('/api/members/add', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, balance })
-          });
+          try {
+            const res = await fetch('/api/members/add', {
+              method: 'POST', 
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ username, balance })
+            });
 
-          if (res.ok) {
-            usernameInput.value = '';
-            renderDashboard();
-          } else {
-            const err = await res.json();
-            alert(err.error || 'Could not add user');
+            const data = await res.json();
+            if (res.ok) {
+              usernameInput.value = '';
+              balanceInput.value = '500';
+              renderDashboard();
+            } else {
+              alert(data.error || 'Could not add user');
+            }
+          } catch (err) {
+            console.error('Network error adding user:', err);
+            alert('Failed to connect to server.');
           }
         }
 
@@ -270,7 +280,9 @@ app.get('/', (req, res) => {
         }
 
         async function executeUnlock(socketId) {
-          const operator = document.getElementById('sel-' + socketId).value;
+          const selectElem = document.getElementById('sel-' + socketId);
+          if (!selectElem) return;
+          const operator = selectElem.value;
           await fetch('/api/command/unlock', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ socketId, operator })
