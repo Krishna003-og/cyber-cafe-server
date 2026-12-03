@@ -8,12 +8,12 @@ const io = new Server(server, { cors: { origin: "*" } });
 
 app.use(express.json());
 
-const RATE_PER_SECOND = 6.00 / 3600;
+const RATE_PER_SECOND = 500.00 / 3600;
 
 const members = {
-  "alex":   { username: "alex",   password: "123", balance: 15.00 },
-  "sam":    { username: "sam",    password: "123", balance: 8.50 },
-  "jordan": { username: "jordan", password: "123", balance: 20.00 }
+  "alex":   { username: "alex",   password: "123", balance: 1200.00 },
+  "sam":    { username: "sam",    password: "123", balance: 650.00 },
+  "jordan": { username: "jordan", password: "123", balance: 1500.00 }
 };
 
 app.get('/', (req, res) => {
@@ -23,67 +23,70 @@ app.get('/', (req, res) => {
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>CyberSphere // Enterprise Command OS</title>
-      <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+      <title>CYBERSPHERE // GAMER COMMAND HUD</title>
+      <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
       <style>
         :root {
-          --bg-base: #060913;
-          --bg-panel: rgba(17, 24, 39, 0.7);
-          --border-glass: rgba(255, 255, 255, 0.08);
-          --accent-neon: #06b6d4;
-          --accent-success: #10b981;
-          --accent-danger: #ef4444;
-          --accent-warn: #f59e0b;
+          --bg-deep: #030712;
+          --bg-card: rgba(13, 18, 30, 0.85);
+          --neon-cyan: #00f0ff;
+          --neon-green: #00ff66;
+          --neon-pink: #ff0055;
+          --neon-yellow: #facc15;
+          --border-glow: rgba(0, 240, 255, 0.25);
           --text-main: #f8fafc;
-          --text-muted: #64748b;
+          --text-muted: #94a3b8;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
-        body { background-color: var(--bg-base); color: var(--text-main); min-height: 100vh; padding: 40px; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Rajdhani', sans-serif; }
+        body { background-color: var(--bg-deep); color: var(--text-main); min-height: 100vh; padding: 30px; background-image: radial-gradient(circle at 50% 0%, rgba(0, 240, 255, 0.08) 0%, transparent 60%), linear-gradient(rgba(3, 7, 18, 0.9), rgba(3, 7, 18, 0.9)), repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.3) 2px, rgba(0,0,0,0.3) 4px); }
         
-        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; border-bottom: 1px solid var(--border-glass); padding-bottom: 24px; }
-        .logo-area h1 { font-size: 22px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 10px; }
-        .logo-area span { color: var(--accent-neon); }
-        .system-badge { background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.3); color: var(--accent-neon); padding: 8px 16px; border-radius: 30px; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 35px; border-bottom: 2px solid var(--border-glow); padding-bottom: 20px; box-shadow: 0 4px 20px rgba(0,240,255,0.05); }
+        .logo-area h1 { font-family: 'Orbitron', sans-serif; font-size: 26px; font-weight: 900; color: var(--text-main); letter-spacing: 2px; text-shadow: 0 0 10px rgba(0,240,255,0.5); }
+        .logo-area span { color: var(--neon-cyan); }
+        .system-badge { font-family: 'Orbitron', sans-serif; background: rgba(0, 240, 255, 0.1); border: 1px solid var(--neon-cyan); color: var(--neon-cyan); padding: 8px 18px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 2px; box-shadow: 0 0 15px rgba(0,240,255,0.2); }
 
         .dashboard-grid { display: grid; grid-template-columns: 1.6fr 1.2fr; gap: 30px; }
         @media (max-width: 1100px) { .dashboard-grid { grid-template-columns: 1fr; } }
 
-        .glass-card { background: var(--bg-panel); backdrop-filter: blur(16px); border: 1px solid var(--border-glass); border-radius: 20px; padding: 30px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4); margin-bottom: 30px; }
-        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .card-header h2 { font-size: 16px; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 10px; }
+        .glass-card { background: var(--bg-card); backdrop-filter: blur(12px); border: 1px solid var(--border-glow); border-radius: 8px; padding: 25px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6), inset 0 0 15px rgba(0, 240, 255, 0.03); margin-bottom: 25px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 12px; }
+        .card-header h2 { font-family: 'Orbitron', sans-serif; font-size: 15px; font-weight: 700; color: var(--neon-cyan); letter-spacing: 1px; text-transform: uppercase; }
 
         table { width: 100%; border-collapse: collapse; }
-        th { text-align: left; padding: 12px 14px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border-glass); }
-        td { padding: 14px; font-size: 14px; border-bottom: 1px solid var(--border-glass); vertical-align: middle; }
+        th { text-align: left; padding: 10px 12px; font-family: 'Orbitron', sans-serif; font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        td { padding: 12px; font-size: 15px; font-weight: 600; border-bottom: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
         tr:last-child td { border-bottom: none; }
 
-        .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
-        .status-pill.locked { background: rgba(239, 68, 68, 0.1); color: var(--accent-danger); border: 1px solid rgba(239, 68, 68, 0.2); }
-        .status-pill.unlocked { background: rgba(16, 185, 129, 0.1); color: var(--accent-success); border: 1px solid rgba(16, 185, 129, 0.2); }
+        .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 4px; font-family: 'Orbitron', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+        .status-pill.locked { background: rgba(255, 0, 85, 0.15); color: var(--neon-pink); border: 1px solid var(--neon-pink); box-shadow: 0 0 10px rgba(255,0,85,0.2); }
+        .status-pill.unlocked { background: rgba(0, 255, 102, 0.15); color: var(--neon-green); border: 1px solid var(--neon-green); box-shadow: 0 0 10px rgba(0,255,102,0.2); }
         
-        .alert-badge { background: rgba(245, 158, 11, 0.2); color: var(--accent-warn); border: 1px solid rgba(245, 158, 11, 0.4); padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; display: inline-block; margin-top: 4px; cursor: pointer; }
+        .alert-badge { background: rgba(250, 204, 21, 0.2); color: var(--neon-yellow); border: 1px dashed var(--neon-yellow); padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; display: inline-block; margin-top: 4px; cursor: pointer; transition: 0.2s; }
+        .alert-badge:hover { background: rgba(250, 204, 21, 0.35); box-shadow: 0 0 10px rgba(250,204,21,0.4); }
 
-        select, input { background: #030712; border: 1px solid var(--border-glass); color: var(--text-main); padding: 10px 14px; border-radius: 10px; font-size: 13px; width: 100%; outline: none; }
-        select:focus, input:focus { border-color: var(--accent-neon); }
+        select, input { background: #020617; border: 1px solid rgba(0, 240, 255, 0.3); color: var(--text-main); padding: 10px 14px; border-radius: 6px; font-size: 14px; font-weight: 600; width: 100%; outline: none; transition: 0.2s; }
+        select:focus, input:focus { border-color: var(--neon-cyan); box-shadow: 0 0 10px rgba(0, 240, 255, 0.3); }
 
-        .btn { background: var(--accent-neon); color: #030712; border: none; padding: 10px 16px; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer; text-transform: uppercase; white-space: nowrap; }
-        .btn:hover { filter: brightness(1.1); }
-        .btn.danger { background: var(--accent-danger); color: white; width: auto; padding: 6px 12px; font-size: 11px; }
-        .btn.success { background: var(--accent-success); color: #030712; width: auto; padding: 6px 12px; font-size: 11px; }
-        .btn.warn { background: var(--accent-warn); color: #030712; width: auto; padding: 6px 10px; font-size: 11px; }
+        .btn { font-family: 'Orbitron', sans-serif; background: var(--neon-cyan); color: #030712; border: none; padding: 10px 16px; border-radius: 6px; font-weight: 700; font-size: 11px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; transition: 0.2s; white-space: nowrap; box-shadow: 0 0 10px rgba(0,240,255,0.3); }
+        .btn:hover { background: #fff; box-shadow: 0 0 20px #00f0ff; transform: translateY(-1px); }
+        .btn.danger { background: var(--neon-pink); color: white; box-shadow: 0 0 10px rgba(255,0,85,0.3); }
+        .btn.danger:hover { background: #fff; color: var(--neon-pink); box-shadow: 0 0 20px var(--neon-pink); }
+        .btn.success { background: var(--neon-green); color: #030712; box-shadow: 0 0 10px rgba(0,255,102,0.3); }
+        .btn.success:hover { background: #fff; box-shadow: 0 0 20px var(--neon-green); }
+        .btn.warn { background: var(--neon-yellow); color: #030712; box-shadow: 0 0 10px rgba(250,204,21,0.3); }
 
-        .empty-state { text-align: center; padding: 40px; color: var(--text-muted); font-size: 14px; }
-        .action-group { display: flex; gap: 6px; align-items: center; }
-        .add-form { display: grid; grid-template-columns: 1.5fr 1fr auto; gap: 10px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--border-glass); }
+        .empty-state { text-align: center; padding: 40px; color: var(--text-muted); font-size: 14px; font-style: italic; }
+        .action-group { display: flex; gap: 8px; align-items: center; }
+        .add-form { display: grid; grid-template-columns: 1.5fr 1fr auto; gap: 10px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); }
       </style>
     </head>
     <body>
       <header>
         <div class="logo-area">
-          <h1>⚡ CYBER<span>SPHERE</span> ENTERPRISE</h1>
+          <h1>⚡ CYBER<span>SPHERE</span> OS</h1>
         </div>
-        <div class="system-badge">
-          <span id="syncStatus">LIVE TELEMETRY ACTIVE</span>
+        <div class="system-badge" id="syncStatus">
+          ● TELEMETRY ONLINE
         </div>
       </header>
 
@@ -91,15 +94,15 @@ app.get('/', (req, res) => {
         <div>
           <div class="glass-card">
             <div class="card-header">
-              <h2>🖥️ Computer Grid</h2>
-              <span id="activeCount" style="font-size: 12px; color: var(--accent-neon); font-weight: 600;">0 Computers Connected</span>
+              <h2>🖥️ Battle Stations (Computers)</h2>
+              <span id="activeCount" style="font-family: 'Orbitron', sans-serif; font-size: 11px; color: var(--neon-cyan); font-weight: 700;">0 ONLINE</span>
             </div>
             <table>
               <thead>
-                <tr><th>Computer Name</th><th>State</th><th>Active User / Requests</th><th>Command Control</th></tr>
+                <tr><th>Station ID</th><th>Status</th><th>Active Pilot / Requests</th><th>Directives</th></tr>
               </thead>
               <tbody id="computerTable">
-                <tr><td colspan="4" class="empty-state">Awaiting computer handshakes...</td></tr>
+                <tr><td colspan="4" class="empty-state">Scanning for active client terminals...</td></tr>
               </tbody>
             </table>
           </div>
@@ -108,18 +111,18 @@ app.get('/', (req, res) => {
         <div>
           <div class="glass-card">
             <div class="card-header">
-              <h2>👤 Member Database</h2>
+              <h2>👤 Pilot Roster (Members)</h2>
             </div>
 
             <div class="add-form">
-              <input type="text" id="newUsername" placeholder="New username (e.g. rahul)" />
-              <input type="number" id="newBalance" placeholder="Balance ($)" step="0.50" min="0" value="10" />
-              <button class="btn" onclick="createMember()">+ Add User</button>
+              <input type="text" id="newUsername" placeholder="Pilot callsign..." />
+              <input type="number" id="newBalance" placeholder="Credits (₹)" step="100" min="0" value="500" />
+              <button class="btn" onclick="createMember()">+ Add Pilot</button>
             </div>
 
             <table>
               <thead>
-                <tr><th>Handle</th><th>Credit Balance</th><th>Manage</th></tr>
+                <tr><th>Callsign</th><th>Balance</th><th>Actions</th></tr>
               </thead>
               <tbody id="memberTable"></tbody>
             </table>
@@ -132,13 +135,13 @@ app.get('/', (req, res) => {
         const socket = io({ transports: ['websocket', 'polling'] });
 
         socket.on('connect', () => {
-          document.getElementById('syncStatus').innerText = 'LIVE TELEMETRY ACTIVE';
-          document.getElementById('syncStatus').style.color = 'var(--accent-neon)';
+          document.getElementById('syncStatus').innerText = '● TELEMETRY ONLINE';
+          document.getElementById('syncStatus').style.color = 'var(--neon-cyan)';
         });
 
         socket.on('disconnect', () => {
-          document.getElementById('syncStatus').innerText = 'CONNECTION LOST';
-          document.getElementById('syncStatus').style.color = 'var(--accent-danger)';
+          document.getElementById('syncStatus').innerText = '✕ LINK LOST';
+          document.getElementById('syncStatus').style.color = 'var(--neon-pink)';
         });
 
         socket.on('state_sync', renderDashboard);
@@ -149,42 +152,42 @@ app.get('/', (req, res) => {
             const data = await res.json();
             
             const computers = Object.values(data.computers);
-            document.getElementById('activeCount').innerText = computers.length + ' Computers Connected';
+            document.getElementById('activeCount').innerText = computers.length + ' ONLINE';
             
             const compTable = document.getElementById('computerTable');
             if (computers.length === 0) {
-              compTable.innerHTML = '<tr><td colspan="4" class="empty-state">Awaiting computer handshakes...</td></tr>';
+              compTable.innerHTML = '<tr><td colspan="4" class="empty-state">Scanning for active client terminals...</td></tr>';
             } else {
               compTable.innerHTML = '';
               computers.forEach(function(comp) {
                 let actionMarkup = '';
-                let userInfo = 'None';
+                let userInfo = 'STANDBY';
 
                 if (comp.state === 'LOCKED') {
                   const memberKeys = Object.keys(data.members);
                   if (memberKeys.length === 0) {
-                    actionMarkup = '<span style="font-size:12px; color:var(--text-muted);">Add a member first</span>';
+                    actionMarkup = '<span style="font-size:12px; color:var(--text-muted);">Add a pilot first</span>';
                   } else {
                     let options = memberKeys.map(function(m) {
-                      return '<option value="' + m + '">' + m + ' ($' + data.members[m].balance.toFixed(2) + ')</option>';
+                      return '<option value="' + m + '">' + m.toUpperCase() + ' (₹' + data.members[m].balance.toFixed(2) + ')</option>';
                     }).join('');
                     actionMarkup = '<div class="action-group"><select id="sel-' + comp.id + '" style="padding:6px 10px;">' + options + '</select>' +
-                                   '<button class="btn success" data-id="' + comp.id + '" onclick="executeUnlock(this.dataset.id)">Authorize</button></div>';
+                                   '<button class="btn success" data-id="' + comp.id + '" onclick="executeUnlock(this.dataset.id)">Deploy</button></div>';
                   }
                 } else {
-                  userInfo = comp.operator;
+                  userInfo = '<span style="color:var(--neon-cyan); font-weight:700;">' + comp.operator.toUpperCase() + '</span>';
                   if (comp.foodRequest) {
-                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;food&quot;)">🍔 Food: ' + comp.foodRequest + ' (Accept)</span>';
+                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;food&quot;)">🍔 FOOD: ' + comp.foodRequest + ' [APPROVE]</span>';
                   }
                   if (comp.commandRequest) {
-                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;command&quot;)">⚠️ Cmd: ' + comp.commandRequest + ' (Accept)</span>';
+                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;command&quot;)">⚠️ HELP: ' + comp.commandRequest + ' [RESOLVE]</span>';
                   }
 
                   actionMarkup = '<button class="btn danger" data-id="' + comp.id + '" onclick="executeLock(this.dataset.id)">Lockdown</button>';
                 }
 
                 compTable.innerHTML += '<tr>' +
-                  '<td style="font-weight: 600;">' + comp.name + '</td>' +
+                  '<td style="font-family: \'Orbitron\', sans-serif; font-weight: 700; color: var(--neon-cyan);">' + comp.name + '</td>' +
                   '<td><span class="status-pill ' + comp.state.toLowerCase() + '">' + comp.state + '</span></td>' +
                   '<td>' + userInfo + '</td>' +
                   '<td>' + actionMarkup + '</td>' +
@@ -195,16 +198,16 @@ app.get('/', (req, res) => {
             const memTable = document.getElementById('memberTable');
             const memberList = Object.values(data.members);
             if (memberList.length === 0) {
-              memTable.innerHTML = '<tr><td colspan="3" class="empty-state">No members registered.</td></tr>';
+              memTable.innerHTML = '<tr><td colspan="3" class="empty-state">No pilots registered.</td></tr>';
             } else {
               memTable.innerHTML = '';
               memberList.forEach(function(m) {
                 memTable.innerHTML += '<tr>' +
-                  '<td style="font-weight: 600;">' + m.username + '</td>' +
-                  '<td style="color: var(--accent-success); font-weight: 600;">$' + m.balance.toFixed(2) + '</td>' +
+                  '<td style="font-weight: 700; letter-spacing: 1px;">' + m.username.toUpperCase() + '</td>' +
+                  '<td style="color: var(--neon-green); font-family: \'Orbitron\', sans-serif; font-size: 13px;">₹' + m.balance.toFixed(2) + '</td>' +
                   '<td><div class="action-group">' +
-                    '<button class="btn warn" data-user="' + m.username + '" onclick="topupMember(this.dataset.user, 5)">+$5</button>' +
-                    '<button class="btn danger" data-user="' + m.username + '" onclick="deleteMember(this.dataset.user)">Remove</button>' +
+                    '<button class="btn warn" data-user="' + m.username + '" onclick="topupMember(this.dataset.user, 200)">+₹200</button>' +
+                    '<button class="btn danger" data-user="' + m.username + '" onclick="deleteMember(this.dataset.user)">Purge</button>' +
                   '</div></td>' +
                 '</tr>';
               });
@@ -220,7 +223,7 @@ app.get('/', (req, res) => {
           const username = usernameInput.value.trim().toLowerCase();
           const balance = parseFloat(balanceInput.value) || 0;
 
-          if (!username) return alert('Please enter a username.');
+          if (!username) return alert('Please enter a pilot callsign.');
 
           const res = await fetch('/api/members/add', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -232,7 +235,7 @@ app.get('/', (req, res) => {
             renderDashboard();
           } else {
             const err = await res.json();
-            alert(err.error || 'Could not add user');
+            alert(err.error || 'Could not add pilot');
           }
         }
 
@@ -245,7 +248,7 @@ app.get('/', (req, res) => {
         }
 
         async function deleteMember(username) {
-          if (!confirm('Remove member "' + username + '"? Any active session for this user will be locked.')) return;
+          if (!confirm('Purge pilot "' + username + '"? Active sessions will be terminated.')) return;
           await fetch('/api/members/remove', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username })
@@ -342,7 +345,7 @@ app.post('/api/members/remove', async (req, res) => {
     if (s.data.state === "UNLOCKED" && s.data.operator === username) {
       s.data.state = "LOCKED";
       s.data.operator = null;
-      s.emit('directive_lock', { reason: "Account removed by administrator." });
+      s.emit('directive_lock', { reason: "Pilot authorization revoked." });
     }
   }
 
@@ -389,7 +392,7 @@ app.post('/api/command/lock', async (req, res) => {
     targetSocket.data.operator = null;
     targetSocket.data.foodRequest = null;
     targetSocket.data.commandRequest = null;
-    targetSocket.emit('directive_lock', { reason: "Locked by Command Hub" });
+    targetSocket.emit('directive_lock', { reason: "Station locked by command." });
     io.emit('state_sync');
   }
   res.json({ success: true });
@@ -413,17 +416,17 @@ io.on('connection', (socket) => {
       socket.emit('directive_unlock', { operator: username, balance: mem.balance });
       io.emit('state_sync');
     } else {
-      socket.emit('login_error', { message: "Invalid member or zero balance." });
+      socket.emit('login_error', { message: "Invalid callsign or zero balance." });
     }
   });
 
   socket.on('request_food', (data) => {
-    socket.data.foodRequest = data.item || "Snack & Drink Combo";
+    socket.data.foodRequest = data.item || "Energy Refuel";
     io.emit('state_sync');
   });
 
   socket.on('request_command', (data) => {
-    socket.data.commandRequest = data.action || "Technical Assistance";
+    socket.data.commandRequest = data.action || "Assistance Required";
     io.emit('state_sync');
   });
 
@@ -432,7 +435,7 @@ io.on('connection', (socket) => {
     socket.data.operator = null;
     socket.data.foodRequest = null;
     socket.data.commandRequest = null;
-    socket.emit('directive_lock', { reason: "Session Ended by User" });
+    socket.emit('directive_lock', { reason: "Session terminated by pilot." });
     io.emit('state_sync');
   });
 });
@@ -448,7 +451,7 @@ setInterval(async () => {
           mem.balance = 0;
           socket.data.state = "LOCKED";
           socket.data.operator = null;
-          socket.emit('directive_lock', { reason: "Time Credit Expired" });
+          socket.emit('directive_lock', { reason: "Time credit depleted!" });
           io.emit('state_sync');
         } else {
           socket.emit('telemetry_tick', { balance: mem.balance });
