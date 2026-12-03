@@ -34,7 +34,6 @@ app.get('/', (req, res) => {
           --accent-success: #10b981;
           --accent-danger: #ef4444;
           --accent-warn: #f59e0b;
-          --accent-purple: #8b5cf6;
           --text-main: #f8fafc;
           --text-muted: #64748b;
         }
@@ -134,6 +133,7 @@ app.get('/', (req, res) => {
 
         socket.on('connect', () => {
           document.getElementById('syncStatus').innerText = 'LIVE TELEMETRY ACTIVE';
+          document.getElementById('syncStatus').style.color = 'var(--accent-neon)';
         });
 
         socket.on('disconnect', () => {
@@ -169,18 +169,18 @@ app.get('/', (req, res) => {
                       return '<option value="' + m + '">' + m + ' ($' + data.members[m].balance.toFixed(2) + ')</option>';
                     }).join('');
                     actionMarkup = '<div class="action-group"><select id="sel-' + comp.id + '" style="padding:6px 10px;">' + options + '</select>' +
-                                   '<button class="btn success" onclick="executeUnlock(\\'' + comp.id + '\\')">Authorize</button></div>';
+                                   '<button class="btn success" data-id="' + comp.id + '" onclick="executeUnlock(this.dataset.id)">Authorize</button></div>';
                   }
                 } else {
                   userInfo = comp.operator;
                   if (comp.foodRequest) {
-                    userInfo += '<br><span class="alert-badge" onclick="clearRequest(\\'' + comp.id + '\\', \'food\')">🍔 Food: ' + comp.foodRequest + ' (Accept)</span>';
+                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;food&quot;)">🍔 Food: ' + comp.foodRequest + ' (Accept)</span>';
                   }
                   if (comp.commandRequest) {
-                    userInfo += '<br><span class="alert-badge" onclick="clearRequest(\\'' + comp.id + '\\', \'command\')">⚠️ Cmd: ' + comp.commandRequest + ' (Accept)</span>';
+                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;command&quot;)">⚠️ Cmd: ' + comp.commandRequest + ' (Accept)</span>';
                   }
 
-                  actionMarkup = '<button class="btn danger" onclick="executeLock(\\'' + comp.id + '\\')">Lockdown</button>';
+                  actionMarkup = '<button class="btn danger" data-id="' + comp.id + '" onclick="executeLock(this.dataset.id)">Lockdown</button>';
                 }
 
                 compTable.innerHTML += '<tr>' +
@@ -203,8 +203,8 @@ app.get('/', (req, res) => {
                   '<td style="font-weight: 600;">' + m.username + '</td>' +
                   '<td style="color: var(--accent-success); font-weight: 600;">$' + m.balance.toFixed(2) + '</td>' +
                   '<td><div class="action-group">' +
-                    '<button class="btn warn" onclick="topupMember(\\'' + m.username + '\\', 5)">+$5</button>' +
-                    '<button class="btn danger" onclick="deleteMember(\\'' + m.username + '\\')">Remove</button>' +
+                    '<button class="btn warn" data-user="' + m.username + '" onclick="topupMember(this.dataset.user, 5)">+$5</button>' +
+                    '<button class="btn danger" data-user="' + m.username + '" onclick="deleteMember(this.dataset.user)">Remove</button>' +
                   '</div></td>' +
                 '</tr>';
               });
