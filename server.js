@@ -34,6 +34,7 @@ app.get('/', (req, res) => {
           --accent-success: #10b981;
           --accent-danger: #ef4444;
           --accent-warn: #f59e0b;
+          --accent-purple: #8b5cf6;
           --text-main: #f8fafc;
           --text-muted: #64748b;
         }
@@ -60,9 +61,8 @@ app.get('/', (req, res) => {
         .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
         .status-pill.locked { background: rgba(239, 68, 68, 0.1); color: var(--accent-danger); border: 1px solid rgba(239, 68, 68, 0.2); }
         .status-pill.unlocked { background: rgba(16, 185, 129, 0.1); color: var(--accent-success); border: 1px solid rgba(16, 185, 129, 0.2); }
-        .mode-tag { font-size: 11px; padding: 3px 8px; border-radius: 6px; font-weight: 600; margin-left: 6px; }
-        .mode-postpaid { background: rgba(245, 158, 11, 0.15); color: var(--accent-warn); }
-        .mode-prepaid { background: rgba(6, 182, 212, 0.15); color: var(--accent-neon); }
+        
+        .alert-badge { background: rgba(245, 158, 11, 0.2); color: var(--accent-warn); border: 1px solid rgba(245, 158, 11, 0.4); padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; display: inline-block; margin-top: 4px; cursor: pointer; }
 
         select, input { background: #030712; border: 1px solid var(--border-glass); color: var(--text-main); padding: 10px 14px; border-radius: 10px; font-size: 13px; width: 100%; outline: none; }
         select:focus, input:focus { border-color: var(--accent-neon); }
@@ -97,7 +97,7 @@ app.get('/', (req, res) => {
             </div>
             <table>
               <thead>
-                <tr><th>Computer Name</th><th>State</th><th>Active User / Session</th><th>Command Control</th></tr>
+                <tr><th>Computer Name</th><th>State</th><th>Active User / Requests</th><th>Command Control</th></tr>
               </thead>
               <tbody id="computerTable">
                 <tr><td colspan="4" class="empty-state">Awaiting computer handshakes...</td></tr>
@@ -172,13 +172,15 @@ app.get('/', (req, res) => {
                                    '<button class="btn success" onclick="executeUnlock(\\'' + comp.id + '\\')">Authorize</button></div>';
                   }
                 } else {
-                  if (comp.mode === 'POSTPAID') {
-                    userInfo = comp.operator + ' <span class="mode-tag mode-postpaid">DUE: $' + (comp.billDue || 0).toFixed(2) + '</span>';
-                    actionMarkup = '<button class="btn danger" onclick="executeLock(\\'' + comp.id + '\\')">End & Bill</button>';
-                  } else {
-                    userInfo = comp.operator + ' <span class="mode-tag mode-prepaid">PREPAID</span>';
-                    actionMarkup = '<button class="btn danger" onclick="executeLock(\\'' + comp.id + '\\')">Lockdown</button>';
+                  userInfo = comp.operator;
+                  if (comp.foodRequest) {
+                    userInfo += '<br><span class="alert-badge" onclick="clearRequest(\\'' + comp.id + '\\', \'food\')">🍔 Food: ' + comp.foodRequest + ' (Accept)</span>';
                   }
+                  if (comp.commandRequest) {
+                    userInfo += '<br><span class="alert-badge" onclick="clearRequest(\\'' + comp.id + '\\', \'command\')">⚠️ Cmd: ' + comp.commandRequest + ' (Accept)</span>';
+                  }
+
+                  actionMarkup = '<button class="btn danger" onclick="executeLock(\\'' + comp.id + '\\')">Lockdown</button>';
                 }
 
                 compTable.innerHTML += '<tr>' +
@@ -251,6 +253,14 @@ app.get('/', (req, res) => {
           renderDashboard();
         }
 
+        async function clearRequest(socketId, type) {
+          await fetch('/api/command/clear-request', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ socketId, type })
+          });
+          renderDashboard();
+        }
+
         async function executeUnlock(socketId) {
           const operator = document.getElementById('sel-' + socketId).value;
           await fetch('/api/command/unlock', {
@@ -285,16 +295,15 @@ app.get('/api/telemetry', async (req, res) => {
         id: s.id,
         name: s.data.name,
         state: s.data.state || "LOCKED",
-        mode: s.data.mode || "PREPAID",
         operator: s.data.operator || null,
-        billDue: s.data.billDue || 0
+        foodRequest: s.data.foodRequest || null,
+        commandRequest: s.data.commandRequest || null
       };
     }
   }
   res.json({ members, computers });
 });
 
-// Add a new member
 app.post('/api/members/add', (req, res) => {
   const username = (req.body.username || "").trim().toLowerCase();
   const balance = parseFloat(req.body.balance);
@@ -308,12 +317,10 @@ app.post('/api/members/add', (req, res) => {
     balance: isNaN(balance) || balance < 0 ? 0 : balance
   };
 
-  console.log(`[MEMBER ADDED] ${username} ($${members[username].balance.toFixed(2)})`);
   io.emit('state_sync');
   res.json({ success: true });
 });
 
-// Top up an existing member's balance
 app.post('/api/members/topup', (req, res) => {
   const username = (req.body.username || "").trim().toLowerCase();
   const amount = parseFloat(req.body.amount) || 0;
@@ -321,22 +328,18 @@ app.post('/api/members/topup', (req, res) => {
   if (!members[username]) return res.status(404).json({ error: "Member not found." });
 
   members[username].balance += amount;
-  console.log(`[MEMBER TOPUP] ${username} +$${amount.toFixed(2)} -> $${members[username].balance.toFixed(2)}`);
   io.emit('state_sync');
   res.json({ success: true });
 });
 
-// Remove a member and terminate any active prepaid session they are running
 app.post('/api/members/remove', async (req, res) => {
   const username = (req.body.username || "").trim().toLowerCase();
   if (!members[username]) return res.status(404).json({ error: "Member not found." });
 
   delete members[username];
-  console.log(`[MEMBER REMOVED] ${username}`);
-
   const sockets = await io.fetchSockets();
   for (const s of sockets) {
-    if (s.data.state === "UNLOCKED" && s.data.mode === "PREPAID" && s.data.operator === username) {
+    if (s.data.state === "UNLOCKED" && s.data.operator === username) {
       s.data.state = "LOCKED";
       s.data.operator = null;
       s.emit('directive_lock', { reason: "Account removed by administrator." });
@@ -344,6 +347,19 @@ app.post('/api/members/remove', async (req, res) => {
   }
 
   io.emit('state_sync');
+  res.json({ success: true });
+});
+
+app.post('/api/command/clear-request', async (req, res) => {
+  const { socketId, type } = req.body;
+  const sockets = await io.fetchSockets();
+  const targetSocket = sockets.find(s => s.id === socketId);
+  if (targetSocket) {
+    if (type === 'food') targetSocket.data.foodRequest = null;
+    if (type === 'command') targetSocket.data.commandRequest = null;
+    targetSocket.emit('request_accepted', { type });
+    io.emit('state_sync');
+  }
   res.json({ success: true });
 });
 
@@ -356,11 +372,9 @@ app.post('/api/command/unlock', async (req, res) => {
   if (!targetSocket || !mem) return res.status(404).json({ error: "Target not found" });
 
   targetSocket.data.state = "UNLOCKED";
-  targetSocket.data.mode = "PREPAID";
   targetSocket.data.operator = operator;
-  targetSocket.data.billDue = 0;
 
-  targetSocket.emit('directive_unlock', { mode: "PREPAID", operator, amount: mem.balance });
+  targetSocket.emit('directive_unlock', { operator, balance: mem.balance });
   io.emit('state_sync');
   res.json({ success: true });
 });
@@ -371,16 +385,11 @@ app.post('/api/command/lock', async (req, res) => {
   const targetSocket = sockets.find(s => s.id === socketId);
 
   if (targetSocket) {
-    const finalBill = targetSocket.data.billDue || 0;
-    const wasPostpaid = targetSocket.data.mode === "POSTPAID";
-    const reason = wasPostpaid 
-      ? `Session Ended. Total Bill Due: $${finalBill.toFixed(2)}\nPlease pay at the front desk.`
-      : "Locked by Command Hub";
-
     targetSocket.data.state = "LOCKED";
     targetSocket.data.operator = null;
-    targetSocket.data.billDue = 0;
-    targetSocket.emit('directive_lock', { reason });
+    targetSocket.data.foodRequest = null;
+    targetSocket.data.commandRequest = null;
+    targetSocket.emit('directive_lock', { reason: "Locked by Command Hub" });
     io.emit('state_sync');
   }
   res.json({ success: true });
@@ -388,56 +397,42 @@ app.post('/api/command/lock', async (req, res) => {
 
 io.on('connection', (socket) => {
   socket.data.state = "LOCKED";
-  socket.data.mode = "PREPAID";
   socket.data.operator = null;
-  socket.data.billDue = 0;
 
   socket.on('register_computer', (data) => {
     socket.data.name = data.computerName;
-    console.log(`[COMPUTER ONLINE] ${data.computerName} -> ID: ${socket.id}`);
     io.emit('state_sync');
   });
 
   socket.on('client_login', (data) => {
-    const userType = data.type;
     const username = (data.username || "").trim().toLowerCase();
-
-    if (userType === 'member') {
-      const mem = members[username];
-      if (mem && mem.balance > 0) {
-        socket.data.state = "UNLOCKED";
-        socket.data.mode = "PREPAID";
-        socket.data.operator = username;
-        socket.emit('directive_unlock', { mode: "PREPAID", operator: username, amount: mem.balance });
-        io.emit('state_sync');
-      } else {
-        socket.emit('login_error', { message: "Invalid member or zero balance." });
-      }
-    } else if (userType === 'postpaid') {
-      const guestName = (data.username || "Guest").trim();
+    const mem = members[username];
+    if (mem && mem.balance > 0) {
       socket.data.state = "UNLOCKED";
-      socket.data.mode = "POSTPAID";
-      socket.data.operator = guestName;
-      socket.data.billDue = 0;
-      socket.emit('directive_unlock', { mode: "POSTPAID", operator: guestName, amount: 0 });
+      socket.data.operator = username;
+      socket.emit('directive_unlock', { operator: username, balance: mem.balance });
       io.emit('state_sync');
+    } else {
+      socket.emit('login_error', { message: "Invalid member or zero balance." });
     }
   });
 
-  socket.on('end_session', () => {
-    const finalBill = socket.data.billDue || 0;
-    const operator = socket.data.operator || "User";
-    const wasPostpaid = socket.data.mode === "POSTPAID";
+  socket.on('request_food', (data) => {
+    socket.data.foodRequest = data.item || "Snack & Drink Combo";
+    io.emit('state_sync');
+  });
 
+  socket.on('request_command', (data) => {
+    socket.data.commandRequest = data.action || "Technical Assistance";
+    io.emit('state_sync');
+  });
+
+  socket.on('end_session', () => {
     socket.data.state = "LOCKED";
     socket.data.operator = null;
-    socket.data.billDue = 0;
-
-    const reason = wasPostpaid 
-      ? `Session Complete (${operator})\nTotal Bill Due: $${finalBill.toFixed(2)}\nPlease pay at the counter.` 
-      : "Session Ended by User";
-
-    socket.emit('directive_lock', { reason });
+    socket.data.foodRequest = null;
+    socket.data.commandRequest = null;
+    socket.emit('directive_lock', { reason: "Session Ended by User" });
     io.emit('state_sync');
   });
 });
@@ -446,22 +441,17 @@ setInterval(async () => {
   const sockets = await io.fetchSockets();
   for (const socket of sockets) {
     if (socket.data.state === "UNLOCKED" && socket.data.operator) {
-      if (socket.data.mode === "POSTPAID") {
-        socket.data.billDue = (socket.data.billDue || 0) + RATE_PER_SECOND;
-        socket.emit('telemetry_tick', { mode: "POSTPAID", amount: socket.data.billDue });
-      } else {
-        const mem = members[socket.data.operator];
-        if (mem) {
-          mem.balance -= RATE_PER_SECOND;
-          if (mem.balance <= 0) {
-            mem.balance = 0;
-            socket.data.state = "LOCKED";
-            socket.data.operator = null;
-            socket.emit('directive_lock', { reason: "Credit Balance Depleted" });
-            io.emit('state_sync');
-          } else {
-            socket.emit('telemetry_tick', { mode: "PREPAID", amount: mem.balance });
-          }
+      const mem = members[socket.data.operator];
+      if (mem) {
+        mem.balance -= RATE_PER_SECOND;
+        if (mem.balance <= 0) {
+          mem.balance = 0;
+          socket.data.state = "LOCKED";
+          socket.data.operator = null;
+          socket.emit('directive_lock', { reason: "Time Credit Expired" });
+          io.emit('state_sync');
+        } else {
+          socket.emit('telemetry_tick', { balance: mem.balance });
         }
       }
     }
