@@ -45,8 +45,8 @@ app.get('/', (req, res) => {
         header h1 { font-size: 20px; font-weight: 700; color: var(--text-main); }
         .system-badge { background: rgba(56, 189, 248, 0.1); border: 1px solid var(--accent-blue); color: var(--accent-blue); padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; }
 
-        .dashboard-grid { display: grid; grid-template-columns: 1.6fr 1.2fr; gap: 24px; }
-        @media (max-width: 1100px) { .dashboard-grid { grid-template-columns: 1fr; } }
+        .dashboard-grid { display: grid; grid-template-columns: 1.4fr 1.6fr; gap: 24px; }
+        @media (max-width: 1200px) { .dashboard-grid { grid-template-columns: 1fr; } }
 
         .card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
         .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
@@ -54,7 +54,7 @@ app.get('/', (req, res) => {
 
         table { width: 100%; border-collapse: collapse; }
         th { text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border-color); }
-        td { padding: 12px; font-size: 14px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+        td { padding: 12px; font-size: 13px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
         tr:last-child td { border-bottom: none; }
 
         .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
@@ -68,13 +68,16 @@ app.get('/', (req, res) => {
 
         .btn { background: var(--accent-blue); color: #0f172a; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 12px; cursor: pointer; white-space: nowrap; }
         .btn:hover { opacity: 0.9; }
-        .btn.danger { background: var(--accent-danger); color: white; width: auto; padding: 6px 12px; font-size: 11px; }
-        .btn.success { background: var(--accent-success); color: #0f172a; width: auto; padding: 6px 12px; font-size: 11px; }
-        .btn.warn { background: var(--accent-warn); color: #0f172a; width: auto; padding: 6px 10px; font-size: 11px; }
+        .btn.danger { background: var(--accent-danger); color: white; padding: 6px 10px; font-size: 11px; }
+        .btn.success { background: var(--accent-success); color: #0f172a; padding: 6px 10px; font-size: 11px; }
+        .btn.warn { background: var(--accent-warn); color: #0f172a; padding: 6px 10px; font-size: 11px; }
 
         .empty-state { text-align: center; padding: 30px; color: var(--text-muted); font-size: 13px; }
-        .action-group { display: flex; gap: 6px; align-items: center; }
+        .action-group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
         .add-form { display: grid; grid-template-columns: 1.5fr 1fr auto; gap: 8px; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); }
+        
+        .wallet-controls { display: flex; gap: 4px; margin-top: 6px; align-items: center; }
+        .wallet-controls input { width: 90px; padding: 5px 8px; font-size: 12px; }
       </style>
     </head>
     <body>
@@ -84,6 +87,7 @@ app.get('/', (req, res) => {
       </header>
 
       <div class="dashboard-grid">
+        <!-- Computers Column -->
         <div>
           <div class="card">
             <div class="card-header">
@@ -92,7 +96,7 @@ app.get('/', (req, res) => {
             </div>
             <table>
               <thead>
-                <tr><th>Computer Name</th><th>Status</th><th>Active User / Requests</th><th>Actions</th></tr>
+                <tr><th>Terminal</th><th>Status</th><th>User / Requests</th><th>Actions</th></tr>
               </thead>
               <tbody id="computerTable">
                 <tr><td colspan="4" class="empty-state">No computers connected.</td></tr>
@@ -101,21 +105,22 @@ app.get('/', (req, res) => {
           </div>
         </div>
 
+        <!-- Members Column -->
         <div>
           <div class="card">
             <div class="card-header">
-              <h2>Member Accounts</h2>
+              <h2>Member Accounts & Wallets</h2>
             </div>
 
             <div class="add-form">
               <input type="text" id="newUsername" placeholder="Username" />
-              <input type="number" id="newBalance" placeholder="Balance (₹)" step="50" min="0" value="500" />
+              <input type="number" id="newBalance" placeholder="Initial Balance (₹)" step="50" min="0" value="500" />
               <button class="btn" onclick="createMember()">Add User</button>
             </div>
 
             <table>
               <thead>
-                <tr><th>Username</th><th>Balance</th><th>Actions</th></tr>
+                <tr><th>Username</th><th>Balance</th><th>Time Add / Money Adjust</th></tr>
               </thead>
               <tbody id="memberTable"></tbody>
             </table>
@@ -159,21 +164,21 @@ app.get('/', (req, res) => {
                 if (comp.state === 'LOCKED') {
                   const memberKeys = Object.keys(data.members);
                   if (memberKeys.length === 0) {
-                    actionMarkup = '<span style="font-size:12px; color:var(--text-muted);">Add a user first</span>';
+                    actionMarkup = '<span style="font-size:12px; color:var(--text-muted);">Add user first</span>';
                   } else {
                     let options = memberKeys.map(function(m) {
                       return '<option value="' + m + '">' + m + ' (₹' + data.members[m].balance.toFixed(2) + ')</option>';
                     }).join('');
-                    actionMarkup = '<div class="action-group"><select id="sel-' + comp.id + '" style="padding:6px;">' + options + '</select>' +
+                    actionMarkup = '<div class="action-group"><select id="sel-' + comp.id + '" style="padding:6px; width: 130px;">' + options + '</select>' +
                                    '<button class="btn success" data-id="' + comp.id + '" onclick="executeUnlock(this.dataset.id)">Unlock</button></div>';
                   }
                 } else {
                   userInfo = comp.operator;
                   if (comp.foodRequest) {
-                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;food&quot;)">Food: ' + comp.foodRequest + ' (Accept)</span>';
+                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;food&quot;)">Food: ' + comp.foodRequest + ' (Clear)</span>';
                   }
                   if (comp.commandRequest) {
-                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;command&quot;)">Help: ' + comp.commandRequest + ' (Accept)</span>';
+                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;command&quot;)">Help: ' + comp.commandRequest + ' (Clear)</span>';
                   }
 
                   actionMarkup = '<button class="btn danger" data-id="' + comp.id + '" onclick="executeLock(this.dataset.id)">Lock</button>';
@@ -198,10 +203,21 @@ app.get('/', (req, res) => {
                 memTable.innerHTML += '<tr>' +
                   '<td style="font-weight: 600;">' + m.username + '</td>' +
                   '<td style="color: var(--accent-success); font-weight: 600;">₹' + m.balance.toFixed(2) + '</td>' +
-                  '<td><div class="action-group">' +
-                    '<button class="btn warn" data-user="' + m.username + '" onclick="topupMember(this.dataset.user, 200)">+₹200</button>' +
-                    '<button class="btn danger" data-user="' + m.username + '" onclick="deleteMember(this.dataset.user)">Remove</button>' +
-                  '</div></td>' +
+                  '<td>' +
+                    '<div class="action-group">' +
+                      // Time Presets
+                      '<button class="btn success" onclick="adjustMemberBalance(\'' + m.username + '\', 250)">+30m (₹250)</button>' +
+                      '<button class="btn success" onclick="adjustMemberBalance(\'' + m.username + '\', 500)">+1h (₹500)</button>' +
+                      '<button class="btn success" onclick="adjustMemberBalance(\'' + m.username + '\', 1000)">+2h (₹1000)</button>' +
+                      '<button class="btn danger" onclick="deleteMember(\'' + m.username + '\')">Remove</button>' +
+                    '</div>' +
+                    // Custom Money Add / Reduce Input
+                    '<div class="wallet-controls">' +
+                      '<input type="number" id="cust-' + m.username + '" placeholder="Amount ₹" step="10" />' +
+                      '<button class="btn success" onclick="customAdd(\'' + m.username + '\')">+ Add</button>' +
+                      '<button class="btn danger" onclick="customReduce(\'' + m.username + '\')">- Reduce</button>' +
+                    '</div>' +
+                  '</td>' +
                 '</tr>';
               });
             }
@@ -242,12 +258,35 @@ app.get('/', (req, res) => {
           }
         }
 
-        async function topupMember(username, amount) {
+        async function adjustMemberBalance(username, amount) {
           await fetch('/api/members/topup', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username, amount })
           });
           renderDashboard();
+        }
+
+        async function customAdd(username) {
+          const inputElem = document.getElementById('cust-' + username);
+          const amount = parseFloat(inputElem.value);
+          if (isNaN(amount) || amount <= 0) {
+            alert('Please enter a valid amount to add.');
+            return;
+          }
+          await adjustMemberBalance(username, amount);
+          inputElem.value = '';
+        }
+
+        async function customReduce(username) {
+          const inputElem = document.getElementById('cust-' + username);
+          const amount = parseFloat(inputElem.value);
+          if (isNaN(amount) || amount <= 0) {
+            alert('Please enter a valid amount to reduce.');
+            return;
+          }
+          // Send negative amount to deduct
+          await adjustMemberBalance(username, -amount);
+          inputElem.value = '';
         }
 
         async function deleteMember(username) {
@@ -344,6 +383,9 @@ app.post('/api/members/topup', (req, res) => {
   if (!members[username]) return res.status(404).json({ error: "Member not found." });
 
   members[username].balance += amount;
+  // Ensure balance doesn't drop below zero
+  if (members[username].balance < 0) members[username].balance = 0;
+
   io.emit('state_sync');
   res.json({ success: true });
 });
