@@ -9,12 +9,15 @@ const io = new Server(server, { cors: { origin: "*" } });
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-const RATE_PER_SECOND = 500.00 / 3600;
+// Rate adjusted to ₹50 per hour
+const HOURLY_RATE = 50.00;
+const RATE_PER_SECOND = HOURLY_RATE / 3600;
+const FIVE_MINUTES_BALANCE = RATE_PER_SECOND * 300; // ₹4.17
 
 const members = {
-  "alex":   { username: "alex",   password: "123", balance: 1200.00 },
-  "sam":    { username: "sam",    password: "123", balance: 650.00 },
-  "jordan": { username: "jordan", password: "123", balance: 1500.00 }
+  "alex":   { username: "alex",   password: "123", balance: 120.00 },
+  "sam":    { username: "sam",    password: "123", balance: 65.00 },
+  "jordan": { username: "jordan", password: "123", balance: 150.00 }
 };
 
 app.get('/', (req, res) => {
@@ -82,7 +85,7 @@ app.get('/', (req, res) => {
     </head>
     <body>
       <header>
-        <h1>Cyber Cafe Command Center</h1>
+        <h1>Cyber Cafe Command Center (₹50/hr)</h1>
         <div class="system-badge" id="syncStatus">CONNECTED</div>
       </header>
 
@@ -114,7 +117,7 @@ app.get('/', (req, res) => {
 
             <div class="add-form">
               <input type="text" id="newUsername" placeholder="Username" />
-              <input type="number" id="newBalance" placeholder="Initial Balance (₹)" step="50" min="0" value="500" />
+              <input type="number" id="newBalance" placeholder="Initial Balance (₹)" step="10" min="0" value="50" />
               <button class="btn" onclick="createMember()">Add User</button>
             </div>
 
@@ -174,6 +177,9 @@ app.get('/', (req, res) => {
                   }
                 } else {
                   userInfo = comp.operator;
+                  if (data.members[comp.operator] && data.members[comp.operator].balance <= 4.17) {
+                    userInfo += '<br><span class="alert-badge" style="background:rgba(239,68,68,0.2); color:#ef4444; border-color:#ef4444;">⚠ < 5 MIN LEFT</span>';
+                  }
                   if (comp.foodRequest) {
                     userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, &quot;food&quot;)">Food: ' + comp.foodRequest + ' (Clear)</span>';
                   }
@@ -205,15 +211,15 @@ app.get('/', (req, res) => {
                   '<td style="color: var(--accent-success); font-weight: 600;">₹' + m.balance.toFixed(2) + '</td>' +
                   '<td>' +
                     '<div class="action-group">' +
-                      // Time Presets
-                      '<button class="btn success" onclick="adjustMemberBalance(\'' + m.username + '\', 250)">+30m (₹250)</button>' +
-                      '<button class="btn success" onclick="adjustMemberBalance(\'' + m.username + '\', 500)">+1h (₹500)</button>' +
-                      '<button class="btn success" onclick="adjustMemberBalance(\'' + m.username + '\', 1000)">+2h (₹1000)</button>' +
+                      // Time Presets for ₹50/hr
+                      '<button class="btn success" onclick="adjustMemberBalance(\'' + m.username + '\', 25)">+30m (₹25)</button>' +
+                      '<button class="btn success" onclick="adjustMemberBalance(\'' + m.username + '\', 50)">+1h (₹50)</button>' +
+                      '<button class="btn success" onclick="adjustMemberBalance(\'' + m.username + '\', 100)">+2h (₹100)</button>' +
                       '<button class="btn danger" onclick="deleteMember(\'' + m.username + '\')">Remove</button>' +
                     '</div>' +
                     // Custom Money Add / Reduce Input
                     '<div class="wallet-controls">' +
-                      '<input type="number" id="cust-' + m.username + '" placeholder="Amount ₹" step="10" />' +
+                      '<input type="number" id="cust-' + m.username + '" placeholder="Amount ₹" step="5" />' +
                       '<button class="btn success" onclick="customAdd(\'' + m.username + '\')">+ Add</button>' +
                       '<button class="btn danger" onclick="customReduce(\'' + m.username + '\')">- Reduce</button>' +
                     '</div>' +
@@ -247,7 +253,7 @@ app.get('/', (req, res) => {
             const data = await res.json();
             if (res.ok) {
               usernameInput.value = '';
-              balanceInput.value = '500';
+              balanceInput.value = '50';
               renderDashboard();
             } else {
               alert(data.error || 'Could not add user');
@@ -284,7 +290,6 @@ app.get('/', (req, res) => {
             alert('Please enter a valid amount to reduce.');
             return;
           }
-          // Send negative amount to deduct
           await adjustMemberBalance(username, -amount);
           inputElem.value = '';
         }
@@ -383,7 +388,6 @@ app.post('/api/members/topup', (req, res) => {
   if (!members[username]) return res.status(404).json({ error: "Member not found." });
 
   members[username].balance += amount;
-  // Ensure balance doesn't drop below zero
   if (members[username].balance < 0) members[username].balance = 0;
 
   io.emit('state_sync');
@@ -502,10 +506,26 @@ setInterval(async () => {
       const mem = members[socket.data.operator];
       if (mem) {
         mem.balance -= RATE_PER_SECOND;
+
+        if (mem.balance > FIVE_MINUTES_BALANCE) {
+          socket.data.lowTimeWarned = false;
+        }
+
+        if (mem.balance > 0 && mem.balance <= FIVE_MINUTES_BALANCE && !socket.data.lowTimeWarned) {
+          socket.data.lowTimeWarned = true;
+          socket.emit('low_time_shoutout', {
+            minutes: 5,
+            balance: mem.balance,
+            message: "WARNING: Only 5 minutes of playtime remaining!"
+          });
+          io.emit('state_sync');
+        }
+
         if (mem.balance <= 0) {
           mem.balance = 0;
           socket.data.state = "LOCKED";
           socket.data.operator = null;
+          socket.data.lowTimeWarned = false;
           socket.emit('directive_lock', { reason: "Time balance expired." });
           io.emit('state_sync');
         } else {
@@ -517,4 +537,4 @@ setInterval(async () => {
 }, 1000);
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+server.listen(PORT, () => console.log(`Cyber Cafe Server running on port ${PORT} at ₹50/hr`));
