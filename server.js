@@ -37,7 +37,7 @@ app.get('/health', (req, res) => {
 });
 
 app.get('/', (req, res) => {
-  res.send(`<!DOCTYPE html>
+  res.type('html').send(`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -53,7 +53,7 @@ app.get('/', (req, res) => {
     .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 20px; }
     h2 { font-size: 16px; margin-bottom: 14px; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #334155; font-size: 13px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #334155; font-size: 13px; vertical-align: top; }
     th { color: #94a3b8; font-size: 11px; text-transform: uppercase; }
     input, select { background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 8px 10px; font-size: 13px; }
     button { border: none; border-radius: 6px; padding: 7px 12px; font-size: 12px; font-weight: bold; cursor: pointer; }
@@ -64,7 +64,9 @@ app.get('/', (req, res) => {
     .row-form input[type="text"] { flex: 1; min-width: 140px; }
     .row-form input[type="number"] { width: 110px; }
     #statusBox { margin-top: 8px; font-size: 12px; min-height: 18px; color: #38bdf8; }
-    .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; align-items: center; }
+    .tag-warn { display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 4px; background: rgba(239,68,68,0.2); color: #ef4444; font-size: 11px; font-weight: bold; }
+    .tag-req { display: inline-block; margin-top: 4px; margin-right: 4px; padding: 3px 8px; border-radius: 4px; background: #38bdf8; color: #0f172a; font-size: 11px; font-weight: bold; }
   </style>
 </head>
 <body>
@@ -80,14 +82,12 @@ app.get('/', (req, res) => {
         <thead>
           <tr><th>Terminal</th><th>State</th><th>User / Alerts</th><th>Control</th></tr>
         </thead>
-        <tbody id="termBody">
-          <tr><td colspan="4">No terminals connected.</td></tr>
-        </tbody>
+        <tbody id="termBody"></tbody>
       </table>
     </div>
 
     <div class="card">
-      <h2>Members & Wallet</h2>
+      <h2>Members &amp; Wallet</h2>
       <div class="row-form">
         <input type="text" id="uName" placeholder="Username" />
         <input type="number" id="uBal" value="50" min="0" step="5" />
@@ -106,170 +106,237 @@ app.get('/', (req, res) => {
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
-    const socket = io({ transports: ['websocket', 'polling'] });
-    const badge = document.getElementById('connBadge');
+    const socket = io({ transports: ["websocket", "polling"] });
+    const badge = document.getElementById("connBadge");
 
-    socket.on('connect', () => {
-      badge.textContent = 'ONLINE';
-      badge.style.color = '#22c55e';
-      badge.style.borderColor = '#22c55e';
+    socket.on("connect", () => {
+      badge.textContent = "ONLINE";
+      badge.style.color = "#22c55e";
+      badge.style.borderColor = "#22c55e";
       refreshUI();
     });
 
-    socket.on('disconnect', () => {
-      badge.textContent = 'OFFLINE';
-      badge.style.color = '#ef4444';
-      badge.style.borderColor = '#ef4444';
+    socket.on("disconnect", () => {
+      badge.textContent = "OFFLINE";
+      badge.style.color = "#ef4444";
+      badge.style.borderColor = "#ef4444";
     });
 
-    socket.on('state_sync', refreshUI);
+    socket.on("state_sync", refreshUI);
 
-    document.getElementById('btnAddUser').addEventListener('click', addUser);
-    document.getElementById('uName').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') addUser();
+    document.getElementById("btnAddUser").addEventListener("click", addUser);
+    document.getElementById("uName").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") addUser();
     });
 
     async function postJson(url, payload) {
       const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.error) {
-        throw new Error(data.error || ('Request failed (' + res.status + ')'));
+        throw new Error(data.error || "Request failed (" + res.status + ")");
       }
       return data;
     }
 
     async function addUser() {
-      const statusBox = document.getElementById('statusBox');
-      const nameInput = document.getElementById('uName');
-      const balInput = document.getElementById('uBal');
+      const statusBox = document.getElementById("statusBox");
+      const nameInput = document.getElementById("uName");
+      const balInput = document.getElementById("uBal");
       const username = nameInput.value.trim().toLowerCase();
       const balance = parseFloat(balInput.value);
 
       if (!username) {
-        statusBox.style.color = '#ef4444';
-        statusBox.textContent = 'Enter a username.';
+        statusBox.style.color = "#ef4444";
+        statusBox.textContent = "Enter a username.";
         return;
       }
 
       try {
-        await postJson('/api/members/add', {
-          username,
+        await postJson("/api/members/add", {
+          username: username,
           balance: Number.isNaN(balance) ? 0 : balance
         });
-        nameInput.value = '';
-        balInput.value = '50';
-        statusBox.style.color = '#22c55e';
-        statusBox.textContent = 'Added "' + username + '".';
+        nameInput.value = "";
+        balInput.value = "50";
+        statusBox.style.color = "#22c55e";
+        statusBox.textContent = "Added " + username + ".";
         await refreshUI();
       } catch (err) {
-        statusBox.style.color = '#ef4444';
+        statusBox.style.color = "#ef4444";
         statusBox.textContent = err.message;
       }
     }
 
     async function topup(username, amount) {
-      const statusBox = document.getElementById('statusBox');
+      const statusBox = document.getElementById("statusBox");
       try {
-        await postJson('/api/members/topup', { username, amount });
+        await postJson("/api/members/topup", { username: username, amount: amount });
         await refreshUI();
       } catch (err) {
-        statusBox.style.color = '#ef4444';
+        statusBox.style.color = "#ef4444";
         statusBox.textContent = err.message;
       }
     }
 
-    async function customAdjust(username, sign) {
-      const inp = document.getElementById('adj-' + username);
-      const val = parseFloat(inp.value);
-      if (Number.isNaN(val) || val <= 0) return;
-      await topup(username, sign * val);
-      inp.value = '';
-    }
-
     async function removeUser(username) {
-      await postJson('/api/members/remove', { username });
+      await postJson("/api/members/remove", { username: username });
       await refreshUI();
     }
 
-    async function unlockTerm(socketId) {
-      const sel = document.getElementById('pick-' + socketId);
-      if (!sel || !sel.value) return;
-      await postJson('/api/command/unlock', { socketId, operator: sel.value });
+    async function unlockTerm(socketId, operator) {
+      await postJson("/api/command/unlock", { socketId: socketId, operator: operator });
       await refreshUI();
     }
 
     async function lockTerm(socketId) {
-      await postJson('/api/command/lock', { socketId });
+      await postJson("/api/command/lock", { socketId: socketId });
       await refreshUI();
     }
 
     async function clearAlert(socketId, type) {
-      await postJson('/api/command/clear-request', { socketId, type });
+      await postJson("/api/command/clear-request", { socketId: socketId, type: type });
       await refreshUI();
+    }
+
+    function makeBtn(label, cls, onClick) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = cls;
+      btn.textContent = label;
+      btn.addEventListener("click", onClick);
+      return btn;
     }
 
     async function refreshUI() {
       try {
-        const res = await fetch('/api/telemetry', { cache: 'no-store' });
+        const res = await fetch("/api/telemetry", { cache: "no-store" });
         const data = await res.json();
         const terms = Object.values(data.computers || {});
         const mems = Object.values(data.members || {});
 
-        document.getElementById('termCount').textContent = terms.length;
-        const termBody = document.getElementById('termBody');
+        document.getElementById("termCount").textContent = String(terms.length);
+        const termBody = document.getElementById("termBody");
+        termBody.innerHTML = "";
+
         if (!terms.length) {
-          termBody.innerHTML = '<tr><td colspan="4">No terminals connected.</td></tr>';
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 4;
+          td.textContent = "No terminals connected.";
+          tr.appendChild(td);
+          termBody.appendChild(tr);
         } else {
-          termBody.innerHTML = terms.map((t) => {
-            let info = t.operator || '-';
-            if (t.state === 'UNLOCKED' && t.operator && data.members[t.operator] && data.members[t.operator].balance <= 4.17) {
-              info += ' <strong style="color:#ef4444;">[5 MIN LEFT]</strong>';
+          terms.forEach((t) => {
+            const tr = document.createElement("tr");
+
+            const tdName = document.createElement("td");
+            tdName.textContent = t.name || "TERMINAL";
+
+            const tdState = document.createElement("td");
+            tdState.textContent = t.state || "LOCKED";
+
+            const tdInfo = document.createElement("td");
+            tdInfo.textContent = t.operator || "-";
+            const memObj = t.operator && data.members ? data.members[t.operator] : null;
+            if (t.state === "UNLOCKED" && memObj && Number(memObj.balance) <= 4.17) {
+              const warn = document.createElement("div");
+              warn.className = "tag-warn";
+              warn.textContent = "5 MIN LEFT";
+              tdInfo.appendChild(warn);
             }
             if (t.foodRequest) {
-              info += ' <button type="button" class="btn-blue" onclick="clearAlert(\'' + t.id + '\', \'food\')">Food: ' + t.foodRequest + ' (x)</button>';
+              tdInfo.appendChild(makeBtn("Food: " + t.foodRequest + " (x)", "tag-req", () => clearAlert(t.id, "food")));
             }
             if (t.commandRequest) {
-              info += ' <button type="button" class="btn-blue" onclick="clearAlert(\'' + t.id + '\', \'command\')">Help: ' + t.commandRequest + ' (x)</button>';
+              tdInfo.appendChild(makeBtn("Help: " + t.commandRequest + " (x)", "tag-req", () => clearAlert(t.id, "command")));
             }
 
-            let ctrl = '';
-            if (t.state === 'LOCKED') {
-              const opts = mems.map((m) => '<option value="' + m.username + '">' + m.username + ' (₹' + Number(m.balance).toFixed(2) + ')</option>').join('');
-              ctrl = opts
-                ? '<select id="pick-' + t.id + '">' + opts + '</select> <button type="button" class="btn-green" onclick="unlockTerm(\'' + t.id + '\')">Unlock</button>'
-                : 'No members';
+            const tdCtrl = document.createElement("td");
+            if (t.state === "LOCKED") {
+              if (!mems.length) {
+                tdCtrl.textContent = "No members";
+              } else {
+                const sel = document.createElement("select");
+                mems.forEach((m) => {
+                  const opt = document.createElement("option");
+                  opt.value = m.username;
+                  opt.textContent = m.username + " (₹" + Number(m.balance).toFixed(2) + ")";
+                  sel.appendChild(opt);
+                });
+                tdCtrl.appendChild(sel);
+                tdCtrl.appendChild(document.createTextNode(" "));
+                tdCtrl.appendChild(makeBtn("Unlock", "btn-green", () => unlockTerm(t.id, sel.value)));
+              }
             } else {
-              ctrl = '<button type="button" class="btn-red" onclick="lockTerm(\'' + t.id + '\')">Lock</button>';
+              tdCtrl.appendChild(makeBtn("Lock", "btn-red", () => lockTerm(t.id)));
             }
 
-            return '<tr><td>' + t.name + '</td><td>' + t.state + '</td><td>' + info + '</td><td>' + ctrl + '</td></tr>';
-          }).join('');
+            tr.appendChild(tdName);
+            tr.appendChild(tdState);
+            tr.appendChild(tdInfo);
+            tr.appendChild(tdCtrl);
+            termBody.appendChild(tr);
+          });
         }
 
-        const memBody = document.getElementById('memBody');
-        memBody.innerHTML = mems.map((m) =>
-          '<tr>' +
-            '<td><strong>' + m.username + '</strong></td>' +
-            '<td>₹' + Number(m.balance).toFixed(2) + '</td>' +
-            '<td>' +
-              '<div class="actions">' +
-                '<button type="button" class="btn-green" onclick="topup(\'' + m.username + '\', 25)">+30m (₹25)</button>' +
-                '<button type="button" class="btn-green" onclick="topup(\'' + m.username + '\', 50)">+1h (₹50)</button>' +
-                '<button type="button" class="btn-green" onclick="topup(\'' + m.username + '\', 100)">+2h (₹100)</button>' +
-                '<button type="button" class="btn-red" onclick="removeUser(\'' + m.username + '\')">Remove</button>' +
-              '</div>' +
-              '<div class="actions">' +
-                '<input type="number" id="adj-' + m.username + '" placeholder="₹ amount" min="0" step="5" style="width:90px;" />' +
-                '<button type="button" class="btn-green" onclick="customAdjust(\'' + m.username + '\', 1)">+ Add</button>' +
-                '<button type="button" class="btn-red" onclick="customAdjust(\'' + m.username + '\', -1)">- Reduce</button>' +
-              '</div>' +
-            '</td>' +
-          '</tr>'
-        ).join('');
+        const memBody = document.getElementById("memBody");
+        memBody.innerHTML = "";
+        mems.forEach((m) => {
+          const tr = document.createElement("tr");
+
+          const tdUser = document.createElement("td");
+          const strong = document.createElement("strong");
+          strong.textContent = m.username;
+          tdUser.appendChild(strong);
+
+          const tdBal = document.createElement("td");
+          tdBal.textContent = "₹" + Number(m.balance).toFixed(2);
+
+          const tdAct = document.createElement("td");
+          const presetRow = document.createElement("div");
+          presetRow.className = "actions";
+          presetRow.appendChild(makeBtn("+30m (₹25)", "btn-green", () => topup(m.username, 25)));
+          presetRow.appendChild(makeBtn("+1h (₹50)", "btn-green", () => topup(m.username, 50)));
+          presetRow.appendChild(makeBtn("+2h (₹100)", "btn-green", () => topup(m.username, 100)));
+          presetRow.appendChild(makeBtn("Remove", "btn-red", () => removeUser(m.username)));
+
+          const customRow = document.createElement("div");
+          customRow.className = "actions";
+          const amtInput = document.createElement("input");
+          amtInput.type = "number";
+          amtInput.placeholder = "₹ amount";
+          amtInput.min = "0";
+          amtInput.step = "5";
+          amtInput.style.width = "90px";
+
+          customRow.appendChild(amtInput);
+          customRow.appendChild(makeBtn("+ Add", "btn-green", () => {
+            const val = parseFloat(amtInput.value);
+            if (!Number.isNaN(val) && val > 0) {
+              amtInput.value = "";
+              topup(m.username, val);
+            }
+          }));
+          customRow.appendChild(makeBtn("- Reduce", "btn-red", () => {
+            const val = parseFloat(amtInput.value);
+            if (!Number.isNaN(val) && val > 0) {
+              amtInput.value = "";
+              topup(m.username, -val);
+            }
+          }));
+
+          tdAct.appendChild(presetRow);
+          tdAct.appendChild(customRow);
+
+          tr.appendChild(tdUser);
+          tr.appendChild(tdBal);
+          tr.appendChild(tdAct);
+          memBody.appendChild(tr);
+        });
       } catch (e) {
         console.error(e);
       }
