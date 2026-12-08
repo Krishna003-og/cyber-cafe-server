@@ -309,23 +309,22 @@ app.get('/', (req, res) => {
           const amtInput = document.createElement("input");
           amtInput.type = "number";
           amtInput.placeholder = "₹ amount";
-          amtInput.min = "0";
           amtInput.step = "5";
           amtInput.style.width = "90px";
 
           customRow.appendChild(amtInput);
           customRow.appendChild(makeBtn("+ Add", "btn-green", () => {
             const val = parseFloat(amtInput.value);
-            if (!Number.isNaN(val) && val > 0) {
+            if (!Number.isNaN(val) && val !== 0) {
               amtInput.value = "";
-              topup(m.username, val);
+              topup(m.username, Math.abs(val));
             }
           }));
           customRow.appendChild(makeBtn("- Reduce", "btn-red", () => {
             const val = parseFloat(amtInput.value);
-            if (!Number.isNaN(val) && val > 0) {
+            if (!Number.isNaN(val) && val !== 0) {
               amtInput.value = "";
-              topup(m.username, -val);
+              topup(m.username, -Math.abs(val));
             }
           }));
 
@@ -377,16 +376,17 @@ app.post('/api/members/add', (req, res) => {
     password: "123",
     balance: Number.isNaN(balance) || balance < 0 ? 0 : balance
   };
-  console.log(`[ADD MEMBER] ${username} -> ₹${members[username].balance.toFixed(2)}`);
   io.emit('state_sync');
   res.json({ success: true });
 });
 
 app.post('/api/members/topup', (req, res) => {
   const username = String((req.body && req.body.username) || "").trim().toLowerCase();
-  const amount = parseFloat(req.body && req.body.amount) || 0;
+  const amount = parseFloat(req.body && req.body.amount);
   if (!members[username]) return res.status(404).json({ error: "Member not found." });
-  members[username].balance = Math.max(0, members[username].balance + amount);
+  if (!Number.isNaN(amount)) {
+    members[username].balance = Math.max(0, members[username].balance + amount);
+  }
   io.emit('state_sync');
   res.json({ success: true });
 });
@@ -445,11 +445,9 @@ app.post('/api/command/lock', async (req, res) => {
 
 io.on('connection', (socket) => {
   resetSocketSession(socket);
-  console.log(`[CLIENT CONNECTED] ${socket.id}`);
 
   socket.on('register_computer', (data) => {
     socket.data.name = (data && data.computerName) || "COMPUTER-01";
-    console.log(`[REGISTERED] ${socket.data.name} (${socket.id})`);
     io.emit('state_sync');
   });
 
@@ -483,7 +481,6 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    console.log(`[CLIENT DISCONNECTED] ${socket.id}`);
     io.emit('state_sync');
   });
 });
@@ -520,5 +517,5 @@ setInterval(async () => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server listening on http://0.0.0.0:${PORT} (₹50/hr)`);
+  console.log(`Cyber Cafe Server running on port ${PORT} at ₹50/hr`);
 });
