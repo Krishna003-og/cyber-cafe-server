@@ -1,280 +1,492 @@
-import tkinter as tk
-import socketio
-import threading
-import time
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
 
-SERVER_URL = "https://cyber-cafe-server.onrender.com"  # Change to your server URL or localhost:3000 for local testing
-COMPUTER_NAME = "COMPUTER-01"
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: "*" } });
 
-sio = socketio.Client()
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
-class CyberClientApp:
-    def __init__(self):
-        self.root = tk.Tk()
-        self.root.title("CyberSphere Client")
-        self.root.configure(bg="#050814")
+const HOURLY_RATE = 50.00;
+const RATE_PER_SECOND = HOURLY_RATE / 3600;
+const FIVE_MINUTES_BALANCE = RATE_PER_SECOND * 300; // ₹4.17
 
-        self.apply_lockdown()
+const members = {
+  "alex":   { username: "alex",   password: "123", balance: 100.00 },
+  "sam":    { username: "sam",    password: "123", balance: 50.00 },
+  "jordan": { username: "jordan", password: "123", balance: 150.00 }
+};
 
-        # ----------------- LOCK SCREEN CONTAINER -----------------
-        self.glow_border = tk.Frame(self.root, bg="#00f0ff", padx=2, pady=2)
-        self.glow_border.place(relx=0.5, rely=0.5, anchor="center", width=484, height=414)
+function resetSocketSession(socket, reason = null) {
+  socket.data.state = "LOCKED";
+  socket.data.operator = null;
+  socket.data.foodRequest = null;
+  socket.data.commandRequest = null;
+  socket.data.lowTimeWarned = false;
+  if (reason) {
+    socket.emit('directive_lock', { reason });
+  }
+}
 
-        self.lock_container = tk.Frame(self.glow_border, bg="#0d1426")
-        self.lock_container.pack(fill="both", expand=True)
+app.get('/', (req, res) => {
+  res.send(`
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>Cyber Cafe Command Center</title>
+      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+      <style>
+        :root {
+          --bg-base: #0f172a;
+          --bg-card: #1e293b;
+          --border-color: #334155;
+          --accent-blue: #38bdf8;
+          --accent-success: #22c55e;
+          --accent-danger: #ef4444;
+          --accent-warn: #f59e0b;
+          --text-main: #f8fafc;
+          --text-muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg-base); color: var(--text-main); min-height: 100vh; padding: 30px; }
 
-        tk.Frame(self.lock_container, bg="#00f0ff", height=4).pack(fill="x")
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid var(--border-color); padding-bottom: 20px; }
+        header h1 { font-size: 20px; font-weight: 700; color: var(--text-main); }
+        .system-badge { background: rgba(56, 189, 248, 0.1); border: 1px solid var(--accent-blue); color: var(--accent-blue); padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; }
 
-        tk.Label(
-            self.lock_container, text="⚡ CYBERSPHERE",
-            font=("Segoe UI", 22, "bold"), fg="#00f0ff", bg="#0d1426"
-        ).pack(pady=(28, 4))
+        .dashboard-grid { display: grid; grid-template-columns: 1.4fr 1.6fr; gap: 24px; }
+        @media (max-width: 1200px) { .dashboard-grid { grid-template-columns: 1fr; } }
 
-        status_pill = tk.Frame(self.lock_container, bg="#260b18", highlightbackground="#ff0055", highlightthickness=1, padx=12, pady=3)
-        status_pill.pack(pady=4)
-        tk.Label(
-            status_pill, text=f"● {COMPUTER_NAME} LOCKED",
-            font=("Consolas", 10, "bold"), fg="#ff0055", bg="#260b18"
-        ).pack()
+        .card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .card-header h2 { font-size: 15px; font-weight: 600; color: var(--text-main); }
 
-        self.status_msg = tk.Label(
-            self.lock_container,
-            text="Enter your member username to unlock computer",
-            font=("Segoe UI", 10), fg="#94a3b8", bg="#0d1426"
-        )
-        self.status_msg.pack(pady=(12, 8))
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border-color); }
+        td { padding: 12px; font-size: 13px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
 
-        options_frame = tk.Frame(self.lock_container, bg="#050814", padx=22, pady=18, highlightbackground="#1e293b", highlightthickness=1)
-        options_frame.pack(padx=32, pady=6, fill="x")
+        .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+        .status-pill.locked { background: rgba(239, 68, 68, 0.1); color: var(--accent-danger); border: 1px solid rgba(239, 68, 68, 0.2); }
+        .status-pill.unlocked { background: rgba(34, 197, 94, 0.1); color: var(--accent-success); border: 1px solid rgba(34, 197, 94, 0.2); }
 
-        tk.Label(
-            options_frame, text="MEMBER USERNAME",
-            font=("Consolas", 9, "bold"), fg="#00f0ff", bg="#050814"
-        ).pack(anchor="w", pady=(0, 6))
+        .alert-badge { background: rgba(245, 158, 11, 0.15); color: var(--accent-warn); border: 1px solid rgba(245, 158, 11, 0.3); padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-block; margin-top: 4px; cursor: pointer; }
+        .warn-badge { background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid #ef4444; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-block; margin-top: 4px; }
 
-        entry_border = tk.Frame(options_frame, bg="#00f0ff", padx=1, pady=1)
-        entry_border.pack(fill="x", pady=(0, 14))
+        select, input { background: #0f172a; border: 1px solid var(--border-color); color: var(--text-main); padding: 8px 12px; border-radius: 8px; font-size: 13px; width: 100%; outline: none; }
+        select:focus, input:focus { border-color: var(--accent-blue); }
 
-        self.member_entry = tk.Entry(
-            entry_border, font=("Segoe UI", 12, "bold"),
-            bg="#0d1426", fg="#f8fafc", insertbackground="#00f0ff", relief="flat"
-        )
-        self.member_entry.insert(0, "alex")
-        self.member_entry.bind("<Return>", lambda e: self.login_member())
-        self.member_entry.pack(fill="x", ipady=7, padx=1, pady=1)
+        .btn { background: var(--accent-blue); color: #0f172a; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 12px; cursor: pointer; white-space: nowrap; }
+        .btn:hover { opacity: 0.9; }
+        .btn.danger { background: var(--accent-danger); color: white; padding: 6px 10px; font-size: 11px; }
+        .btn.success { background: var(--accent-success); color: #0f172a; padding: 6px 10px; font-size: 11px; }
 
-        login_btn = tk.Button(
-            options_frame, text="UNLOCK COMPUTER",
-            font=("Segoe UI", 10, "bold"), bg="#00f0ff", fg="#050814",
-            activebackground="#00ff66", activeforeground="#050814",
-            relief="flat", cursor="hand2", command=self.login_member
-        )
-        login_btn.pack(fill="x", ipady=8)
+        .empty-state { text-align: center; padding: 30px; color: var(--text-muted); font-size: 13px; }
+        .action-group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .add-form { display: grid; grid-template-columns: 1.5fr 1fr auto; gap: 8px; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); }
+        .wallet-controls { display: flex; gap: 4px; margin-top: 6px; align-items: center; }
+        .wallet-controls input { width: 95px; padding: 5px 8px; font-size: 12px; }
+      </style>
+    </head>
+    <body>
+      <header>
+        <h1>Cyber Cafe Command Center (₹50/hr)</h1>
+        <div class="system-badge" id="syncStatus">CONNECTED</div>
+      </header>
 
-        self.conn_label = tk.Label(
-            self.lock_container, text="● Connecting to Server...",
-            font=("Consolas", 9, "bold"), fg="#00ff66", bg="#0d1426"
-        )
-        self.conn_label.pack(side="bottom", pady=16)
+      <div class="dashboard-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2>Active Terminals</h2>
+            <span id="activeCount" style="font-size: 12px; color: var(--accent-blue); font-weight: 600;">0 online</span>
+          </div>
+          <table>
+            <thead>
+              <tr><th>Terminal</th><th>Status</th><th>User / Requests</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="computerTable">
+              <tr><td colspan="4" class="empty-state">No computers connected.</td></tr>
+            </tbody>
+          </table>
+        </div>
 
-        # ----------------- UNLOCKED STANDARD MINIMIZABLE HUD WINDOW -----------------
-        self.hud_window = tk.Toplevel(self.root)
-        self.hud_window.title("CyberSphere Session HUD")
-        self.hud_window.attributes("-topmost", True)
-        self.hud_window.overrideredirect(False)  # Standard window with OS Minimize / Close buttons
-        self.hud_window.configure(bg="#0d1426")
-        
-        screen_width = self.root.winfo_screenwidth()
-        self.hud_window.geometry(f"230x280+{screen_width - 250}+40")
-        self.hud_window.withdraw()  # Hidden by default until unlocked
+        <div class="card">
+          <div class="card-header">
+            <h2>Member Accounts & Wallets</h2>
+          </div>
 
-        hud_inner = tk.Frame(self.hud_window, bg="#0d1426", padx=12, pady=12)
-        hud_inner.pack(fill="both", expand=True)
+          <div class="add-form">
+            <input type="text" id="newUsername" placeholder="Username" />
+            <input type="number" id="newBalance" placeholder="Initial Balance (₹)" step="5" min="0" value="50" />
+            <button class="btn" onclick="createMember()">Add User</button>
+          </div>
 
-        self.hud_user_lbl = tk.Label(
-            hud_inner, text="USER: -",
-            font=("Consolas", 10, "bold"), fg="#f8fafc", bg="#0d1426", anchor="w"
-        )
-        self.hud_user_lbl.pack(fill="x", pady=(0, 8))
+          <table>
+            <thead>
+              <tr><th>Username</th><th>Balance</th><th>Time Add / Money Adjust</th></tr>
+            </thead>
+            <tbody id="memberTable"></tbody>
+          </table>
+        </div>
+      </div>
 
-        tk.Label(
-            hud_inner, text="TIME REMAINING",
-            font=("Consolas", 8), fg="#94a3b8", bg="#0d1426", anchor="w"
-        ).pack(fill="x")
+      <script src="/socket.io/socket.io.js"></script>
+      <script>
+        const socket = io({ transports: ['websocket', 'polling'] });
 
-        self.hud_time_lbl = tk.Label(
-            hud_inner, text="00:00:00",
-            font=("Consolas", 14, "bold"), fg="#00ff66", bg="#0d1426", anchor="w"
-        )
-        self.hud_time_lbl.pack(fill="x", pady=(0, 14))
+        socket.on('connect', () => {
+          document.getElementById('syncStatus').innerText = 'CONNECTED';
+          document.getElementById('syncStatus').style.color = '#38bdf8';
+        });
 
-        food_btn = tk.Button(
-            hud_inner, text="🍔 ORDER FOOD",
-            font=("Segoe UI", 9, "bold"), bg="#facc15", fg="#050814",
-            activebackground="#fde047", relief="flat", cursor="hand2", command=self.open_food_dialog
-        )
-        food_btn.pack(fill="x", ipady=5, pady=(0, 6))
+        socket.on('disconnect', () => {
+          document.getElementById('syncStatus').innerText = 'DISCONNECTED';
+          document.getElementById('syncStatus').style.color = '#ef4444';
+        });
 
-        help_btn = tk.Button(
-            hud_inner, text="⚙️ GET HELP",
-            font=("Segoe UI", 9, "bold"), bg="#8b5cf6", fg="#ffffff",
-            activebackground="#a78bfa", relief="flat", cursor="hand2", command=self.open_command_dialog
-        )
-        help_btn.pack(fill="x", ipady=5, pady=(0, 6))
+        socket.on('state_sync', renderDashboard);
 
-        end_session_btn = tk.Button(
-            hud_inner, text="END SESSION",
-            font=("Segoe UI", 9, "bold"), bg="#ff0055", fg="#ffffff",
-            activebackground="#ff3377", relief="flat", cursor="hand2", command=self.request_end_session
-        )
-        end_session_btn.pack(fill="x", ipady=5)
+        async function renderDashboard() {
+          try {
+            const res = await fetch('/api/telemetry');
+            const data = await res.json();
 
-    def apply_lockdown(self):
-        self.root.attributes("-fullscreen", True)
-        self.root.attributes("-topmost", True)
-        self.root.overrideredirect(True)
-        self.root.protocol("WM_DELETE_WINDOW", lambda: None)
-        self.root.lift()
-        self.root.focus_force()
+            const computers = Object.values(data.computers);
+            document.getElementById('activeCount').innerText = computers.length + ' online';
 
-    def login_member(self):
-        username = self.member_entry.get().strip().lower()
-        if sio.connected and username:
-            sio.emit("client_login", {"username": username})
+            const compTable = document.getElementById('computerTable');
+            if (computers.length === 0) {
+              compTable.innerHTML = '<tr><td colspan="4" class="empty-state">No computers connected.</td></tr>';
+            } else {
+              compTable.innerHTML = '';
+              computers.forEach(function(comp) {
+                let actionMarkup = '';
+                let userInfo = 'None';
 
-    def request_end_session(self):
-        if sio.connected:
-            sio.emit("end_session")
+                if (comp.state === 'LOCKED') {
+                  const memberKeys = Object.keys(data.members);
+                  if (memberKeys.length === 0) {
+                    actionMarkup = '<span style="font-size:12px; color:var(--text-muted);">Add user first</span>';
+                  } else {
+                    let options = memberKeys.map(function(m) {
+                      return '<option value="' + m + '">' + m + ' (₹' + data.members[m].balance.toFixed(2) + ')</option>';
+                    }).join('');
+                    actionMarkup = '<div class="action-group"><select id="sel-' + comp.id + '" style="padding:6px; width: 140px;">' + options + '</select>' +
+                                   '<button class="btn success" data-id="' + comp.id + '" onclick="executeUnlock(this.dataset.id)">Unlock</button></div>';
+                  }
+                } else {
+                  userInfo = comp.operator;
+                  const memberObj = data.members[comp.operator];
+                  if (memberObj && memberObj.balance <= 4.17) {
+                    userInfo += '<br><span class="warn-badge">5 MIN LEFT</span>';
+                  }
+                  if (comp.foodRequest) {
+                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, \'food\')">Food: ' + comp.foodRequest + ' (Clear)</span>';
+                  }
+                  if (comp.commandRequest) {
+                    userInfo += '<br><span class="alert-badge" data-id="' + comp.id + '" onclick="clearRequest(this.dataset.id, \'command\')">Help: ' + comp.commandRequest + ' (Clear)</span>';
+                  }
 
-    def show_shoutout_banner(self, message):
-        try:
-            import winsound
-            winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
-        except Exception:
-            pass
+                  actionMarkup = '<button class="btn danger" data-id="' + comp.id + '" onclick="executeLock(this.dataset.id)">Lock</button>';
+                }
 
-        self.hud_window.deiconify()
-        self.hud_window.lift()
+                compTable.innerHTML += '<tr>' +
+                  '<td style="font-weight: 600;">' + comp.name + '</td>' +
+                  '<td><span class="status-pill ' + comp.state.toLowerCase() + '">' + comp.state + '</span></td>' +
+                  '<td>' + userInfo + '</td>' +
+                  '<td>' + actionMarkup + '</td>' +
+                '</tr>';
+              });
+            }
 
-        banner = tk.Toplevel(self.root)
-        banner.overrideredirect(True)
-        banner.attributes("-topmost", True)
-        banner.configure(bg="#ff0055")
+            const memTable = document.getElementById('memberTable');
+            const memberList = Object.values(data.members);
+            if (memberList.length === 0) {
+              memTable.innerHTML = '<tr><td colspan="3" class="empty-state">No users registered.</td></tr>';
+            } else {
+              memTable.innerHTML = '';
+              memberList.forEach(function(m) {
+                memTable.innerHTML += '<tr>' +
+                  '<td style="font-weight: 600;">' + m.username + '</td>' +
+                  '<td style="color: var(--accent-success); font-weight: 600;">₹' + m.balance.toFixed(2) + '</td>' +
+                  '<td>' +
+                    '<div class="action-group">' +
+                      '<button class="btn success" onclick="adjustMemberBalance(\'' + m.username + '\', 25)">+30m (₹25)</button>' +
+                      '<button class="btn success" onclick="adjustMemberBalance(\'' + m.username + '\', 50)">+1h (₹50)</button>' +
+                      '<button class="btn success" onclick="adjustMemberBalance(\'' + m.username + '\', 100)">+2h (₹100)</button>' +
+                      '<button class="btn danger" onclick="deleteMember(\'' + m.username + '\')">Remove</button>' +
+                    '</div>' +
+                    '<div class="wallet-controls">' +
+                      '<input type="number" id="cust-' + m.username + '" placeholder="Amount ₹" step="5" />' +
+                      '<button class="btn success" onclick="customAdd(\'' + m.username + '\')">+ Add</button>' +
+                      '<button class="btn danger" onclick="customReduce(\'' + m.username + '\')">- Reduce</button>' +
+                    '</div>' +
+                  '</td>' +
+                '</tr>';
+              });
+            }
+          } catch (e) {
+            console.error('Dashboard sync error:', e);
+          }
+        }
 
-        screen_w = self.root.winfo_screenwidth()
-        banner.geometry(f"460x64+{(screen_w - 460) // 2}+25")
+        async function createMember() {
+          const usernameInput = document.getElementById('newUsername');
+          const balanceInput = document.getElementById('newBalance');
+          const username = usernameInput.value.trim().toLowerCase();
+          const balance = parseFloat(balanceInput.value) || 0;
 
-        inner = tk.Frame(banner, bg="#1a0510", padx=16, pady=10)
-        inner.pack(fill="both", expand=True, padx=2, pady=2)
+          if (!username) return alert('Please enter a username.');
 
-        tk.Label(inner, text=f"⚠️ {message.upper()}", font=("Consolas", 11, "bold"), fg="#ff0055", bg="#1a0510").pack(expand=True)
-        banner.after(8000, banner.destroy)
+          const res = await fetch('/api/members/add', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, balance })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            usernameInput.value = '';
+            balanceInput.value = '50';
+            renderDashboard();
+          } else {
+            alert(data.error || 'Could not add user');
+          }
+        }
 
-    def open_neon_popup(self, title, prompt, accent_color, event_name, payload_key):
-        popup = tk.Toplevel(self.hud_window)
-        popup.title(title)
-        popup.configure(bg=accent_color)
-        popup.attributes("-topmost", True)
-        popup.geometry("380x170+140+110")
-        popup.resizable(False, False)
+        async function adjustMemberBalance(username, amount) {
+          await fetch('/api/members/topup', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, amount })
+          });
+          renderDashboard();
+        }
 
-        box = tk.Frame(popup, bg="#0d1426", padx=18, pady=15)
-        box.pack(fill="both", expand=True, padx=2, pady=2)
+        async function customAdd(username) {
+          const inputElem = document.getElementById('cust-' + username);
+          const amount = parseFloat(inputElem.value);
+          if (isNaN(amount) || amount <= 0) return alert('Enter a valid amount.');
+          await adjustMemberBalance(username, amount);
+          inputElem.value = '';
+        }
 
-        tk.Label(box, text=title.upper(), font=("Consolas", 11, "bold"), fg=accent_color, bg="#0d1426").pack(anchor="w")
-        tk.Label(box, text=prompt, font=("Segoe UI", 9), fg="#94a3b8", bg="#0d1426").pack(anchor="w", pady=(2, 10))
+        async function customReduce(username) {
+          const inputElem = document.getElementById('cust-' + username);
+          const amount = parseFloat(inputElem.value);
+          if (isNaN(amount) || amount <= 0) return alert('Enter a valid amount.');
+          await adjustMemberBalance(username, -amount);
+          inputElem.value = '';
+        }
 
-        entry = tk.Entry(box, font=("Segoe UI", 11), bg="#050814", fg="#f8fafc", insertbackground=accent_color, relief="flat")
-        entry.pack(fill="x", ipady=6, pady=(0, 12))
-        entry.focus_set()
+        async function deleteMember(username) {
+          if (!confirm('Remove user "' + username + '"?')) return;
+          await fetch('/api/members/remove', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username })
+          });
+          renderDashboard();
+        }
 
-        def submit(event=None):
-            val = entry.get().strip()
-            if val and sio.connected:
-                sio.emit(event_name, {payload_key: val})
-            popup.destroy()
+        async function clearRequest(socketId, type) {
+          await fetch('/api/command/clear-request', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ socketId, type })
+          });
+          renderDashboard();
+        }
 
-        entry.bind("<Return>", submit)
+        async function executeUnlock(socketId) {
+          const selectElem = document.getElementById('sel-' + socketId);
+          if (!selectElem) return;
+          await fetch('/api/command/unlock', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ socketId, operator: selectElem.value })
+          });
+          renderDashboard();
+        }
 
-        btn_row = tk.Frame(box, bg="#0d1426")
-        btn_row.pack(fill="x")
+        async function executeLock(socketId) {
+          await fetch('/api/command/lock', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ socketId })
+          });
+          renderDashboard();
+        }
 
-        tk.Button(btn_row, text="SEND", font=("Segoe UI", 9, "bold"), bg=accent_color, fg="#050814", relief="flat", command=submit).pack(side="right", ipadx=10, ipady=4)
-        tk.Button(btn_row, text="CANCEL", font=("Segoe UI", 9, "bold"), bg="#1e293b", fg="#94a3b8", relief="flat", command=popup.destroy).pack(side="right", padx=8, ipadx=8, ipady=4)
+        setInterval(renderDashboard, 2000);
+        renderDashboard();
+      </script>
+    </body>
+    </html>
+  `);
+});
 
-    def open_food_dialog(self):
-        self.open_neon_popup("Food & Drink Order", "Enter snacks or beverages:", "#facc15", "request_food", "item")
+app.get('/api/telemetry', async (req, res) => {
+  const sockets = await io.fetchSockets();
+  const computers = {};
+  for (const s of sockets) {
+    if (s.data && s.data.name) {
+      computers[s.id] = {
+        id: s.id,
+        name: s.data.name,
+        state: s.data.state || "LOCKED",
+        operator: s.data.operator || null,
+        foodRequest: s.data.foodRequest || null,
+        commandRequest: s.data.commandRequest || null
+      };
+    }
+  }
+  res.json({ members, computers });
+});
 
-    def open_command_dialog(self):
-        self.open_neon_popup("Help & Support Request", "Describe what you need assistance with:", "#8b5cf6", "request_command", "action")
+app.post('/api/members/add', (req, res) => {
+  const username = (req.body.username || "").trim().toLowerCase();
+  const balance = parseFloat(req.body.balance);
+  if (!username) return res.status(400).json({ error: "Username is required." });
+  if (members[username]) return res.status(400).json({ error: "User already exists." });
+  members[username] = {
+    username,
+    password: "123",
+    balance: isNaN(balance) || balance < 0 ? 0 : balance
+  };
+  io.emit('state_sync');
+  res.json({ success: true });
+});
 
-    def format_time_left(self, balance):
-        # Recalculated for ₹50/hr rate
-        total_seconds = int((balance / 50.0) * 3600)
-        hours = total_seconds // 3600
-        minutes = (total_seconds % 3600) // 60
-        seconds = total_seconds % 60
-        return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+app.post('/api/members/topup', (req, res) => {
+  const username = (req.body.username || "").trim().toLowerCase();
+  const amount = parseFloat(req.body.amount) || 0;
+  if (!members[username]) return res.status(404).json({ error: "Not found." });
+  members[username].balance = Math.max(0, members[username].balance + amount);
+  io.emit('state_sync');
+  res.json({ success: true });
+});
 
-    def unlock_ui(self, operator, balance):
-        self.glow_border.place_forget()
-        self.root.attributes("-fullscreen", False)
-        self.root.attributes("-topmost", False)
-        self.root.overrideredirect(False)
-        self.root.iconify()
+app.post('/api/members/remove', async (req, res) => {
+  const username = (req.body.username || "").trim().toLowerCase();
+  if (!members[username]) return res.status(404).json({ error: "Not found." });
+  delete members[username];
+  const sockets = await io.fetchSockets();
+  for (const s of sockets) {
+    if (s.data.operator === username) {
+      resetSocketSession(s, "Account removed by administrator.");
+    }
+  }
+  io.emit('state_sync');
+  res.json({ success: true });
+});
 
-        self.hud_user_lbl.config(text=f"USER: {operator.upper()}")
-        self.hud_time_lbl.config(text=f"{self.format_time_left(balance)}")
-        self.hud_window.deiconify()
+app.post('/api/command/clear-request', async (req, res) => {
+  const { socketId, type } = req.body;
+  const sockets = await io.fetchSockets();
+  const target = sockets.find(s => s.id === socketId);
+  if (target) {
+    if (type === 'food') target.data.foodRequest = null;
+    if (type === 'command') target.data.commandRequest = null;
+    target.emit('request_accepted', { type });
+    io.emit('state_sync');
+  }
+  res.json({ success: true });
+});
 
-    def update_time_display(self, balance):
-        self.hud_time_lbl.config(text=f"{self.format_time_left(balance)}")
+app.post('/api/command/unlock', async (req, res) => {
+  const { socketId, operator } = req.body;
+  const mem = members[operator];
+  const sockets = await io.fetchSockets();
+  const target = sockets.find(s => s.id === socketId);
+  if (target && mem) {
+    target.data.state = "UNLOCKED";
+    target.data.operator = operator;
+    target.data.lowTimeWarned = false;
+    target.emit('directive_unlock', { operator, balance: mem.balance });
+    io.emit('state_sync');
+  }
+  res.json({ success: true });
+});
 
-    def lock_ui(self, reason="Locked"):
-        self.hud_window.withdraw()
-        self.root.deiconify()
-        self.apply_lockdown()
-        self.status_msg.config(text=reason, fg="#ff0055")
-        self.glow_border.place(relx=0.5, rely=0.5, anchor="center", width=484, height=414)
+app.post('/api/command/lock', async (req, res) => {
+  const { socketId } = req.body;
+  const sockets = await io.fetchSockets();
+  const target = sockets.find(s => s.id === socketId);
+  if (target) {
+    resetSocketSession(target, "Locked by administrator.");
+    io.emit('state_sync');
+  }
+  res.json({ success: true });
+});
 
-client_app = CyberClientApp()
+io.on('connection', (socket) => {
+  resetSocketSession(socket);
 
-@sio.event
-def connect():
-    client_app.conn_label.config(text="● TELEMETRY LINK ONLINE", fg="#00ff66")
-    sio.emit("register_computer", {"computerName": COMPUTER_NAME})
+  socket.on('register_computer', (data) => {
+    socket.data.name = data.computerName;
+    io.emit('state_sync');
+  });
 
-@sio.event
-def disconnect():
-    client_app.conn_label.config(text="✕ LINK LOST", fg="#ff0055")
+  socket.on('client_login', (data) => {
+    const username = (data.username || "").trim().toLowerCase();
+    const mem = members[username];
+    if (mem && mem.balance > 0) {
+      socket.data.state = "UNLOCKED";
+      socket.data.operator = username;
+      socket.data.lowTimeWarned = false;
+      socket.emit('directive_unlock', { operator: username, balance: mem.balance });
+      io.emit('state_sync');
+    } else {
+      socket.emit('login_error', { message: "Invalid account or zero balance." });
+    }
+  });
 
-@sio.on("directive_unlock")
-def on_unlock(data):
-    client_app.unlock_ui(data["operator"], data["balance"])
+  socket.on('request_food', (data) => {
+    socket.data.foodRequest = data.item || "Snack order";
+    io.emit('state_sync');
+  });
 
-@sio.on("telemetry_tick")
-def on_tick(data):
-    client_app.update_time_display(data["balance"])
+  socket.on('request_command', (data) => {
+    socket.data.commandRequest = data.action || "Assistance";
+    io.emit('state_sync');
+  });
 
-@sio.on("low_time_shoutout")
-def on_low_time_shoutout(data):
-    client_app.root.after(0, lambda: client_app.show_shoutout_banner(data.get("message", "Only 5 minutes left!")))
+  socket.on('end_session', () => {
+    resetSocketSession(socket, "Session ended.");
+    io.emit('state_sync');
+  });
+});
 
-@sio.on("directive_lock")
-def on_lock(data):
-    client_app.lock_ui(data.get("reason", "Locked"))
+setInterval(async () => {
+  const sockets = await io.fetchSockets();
+  for (const socket of sockets) {
+    if (socket.data.state === "UNLOCKED" && socket.data.operator) {
+      const mem = members[socket.data.operator];
+      if (mem) {
+        mem.balance -= RATE_PER_SECOND;
 
-@sio.on("login_error")
-def on_login_error(data):
-    client_app.status_msg.config(text=data["message"], fg="#ff0055")
+        if (mem.balance > FIVE_MINUTES_BALANCE) {
+          socket.data.lowTimeWarned = false;
+        }
 
-def socket_worker():
-    while True:
-        try:
-            sio.connect(SERVER_URL, transports=['websocket', 'polling'])
-            sio.wait()
-        except Exception:
-            time.sleep(5)
+        if (mem.balance > 0 && mem.balance <= FIVE_MINUTES_BALANCE && !socket.data.lowTimeWarned) {
+          socket.data.lowTimeWarned = true;
+          socket.emit('low_time_shoutout', {
+            balance: mem.balance,
+            message: "WARNING: Only 5 minutes remaining!"
+          });
+          io.emit('state_sync');
+        }
 
-threading.Thread(target=socket_worker, daemon=True).start()
-client_app.root.mainloop()
+        if (mem.balance <= 0) {
+          mem.balance = 0;
+          resetSocketSession(socket, "Time balance expired.");
+          io.emit('state_sync');
+        } else {
+          socket.emit('telemetry_tick', { balance: mem.balance });
+        }
+      }
+    }
+  }
+}, 1000);
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => console.log(`Cyber Cafe Server running on port ${PORT} at ₹50/hr`));
